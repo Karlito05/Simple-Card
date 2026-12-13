@@ -116,6 +116,15 @@ export component AddCardScreen inherits Rectangle {
 		}
 	}
 
+	// Closes the color sheet if it is open; returns whether it was.
+	public function close-overlay() -> bool {
+		if root.show-color-sheet {
+			root.show-color-sheet = false;
+			return true;
+		}
+		return false;
+	}
+
 	function move-picker-to-color() {
 		root.hue = root.selected-color.to-hsv().hue;
 		root.saturation = root.selected-color.to-hsv().saturation;

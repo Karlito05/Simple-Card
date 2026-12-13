@@ -270,6 +270,15 @@ export component CardDetailPage inherits Rectangle {
 
     property <bool> show-delete-popup: false;
 
+    // Closes the delete confirmation if it is open; returns whether it was.
+    public function close-overlay() -> bool {
+        if root.show-delete-popup {
+            root.show-delete-popup = false;
+            return true;
+        }
+        return false;
+    }
+
     VerticalLayout {
         x: 0px;
         y: 0px;
