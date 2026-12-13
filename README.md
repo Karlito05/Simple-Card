@@ -34,8 +34,9 @@ cargo apk2 run --lib --target aarch64-linux-android
 
 Play takes an Android App Bundle (`.aab`); `cargo apk2` builds an APK, so
 `scripts/release.sh` builds the APK and converts it. It needs
-[bundletool](https://github.com/google/bundletool/releases) (`bundletool-all-*.jar`)
-and an upload key, made once and kept out of the repository:
+[bundletool](https://github.com/google/bundletool/releases): put `bundletool-all-*.jar`
+in `~/.local/share/bundletool/` (or point `BUNDLETOOL` at it). It also needs an upload key,
+made once and kept out of the repository:
 
 ```sh
 keytool -genkeypair -v -keystore ~/simple-card-upload.jks -alias upload \
@@ -45,8 +46,8 @@ keytool -genkeypair -v -keystore ~/simple-card-upload.jks -alias upload \
 Raise `version` in `Cargo.toml` for every upload, then:
 
 ```sh
-BUNDLETOOL=~/bundletool-all.jar KEYSTORE=~/simple-card-upload.jks \
-  KEYSTORE_PASSWORD=... scripts/release.sh            # add --install to try it on a phone
+KEYSTORE=~/simple-card-upload.jks KEYSTORE_PASSWORD=... scripts/release.sh
+# add --install to install the bundle on the connected phone, the way Play would
 ```
 
 The bundle is written to `target/release/simple_card-<version>.aab`.

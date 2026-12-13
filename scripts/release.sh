@@ -4,8 +4,8 @@
 #   KEYSTORE=~/simple-card-upload.jks KEYSTORE_PASSWORD=... scripts/release.sh [--install]
 #
 # KEY_ALIAS defaults to "upload". BUNDLETOOL points to bundletool-all-*.jar
-# from https://github.com/google/bundletool/releases, unless a bundletool
-# command is installed.
+# from https://github.com/google/bundletool/releases; without it, a bundletool
+# command or a jar in ~/.local/share/bundletool/ is used.
 # --install also installs the bundle on the connected phone, the way Play would.
 #
 # cargo-apk2 only builds APKs, so this converts the APK into a bundle:
@@ -32,9 +32,12 @@ if [[ -n "${BUNDLETOOL:-}" ]]; then
     bundletool=(java -jar "$BUNDLETOOL")
 elif command -v bundletool >/dev/null; then
     bundletool=(bundletool)
+elif jar=$(find "$HOME/.local/share/bundletool" -name 'bundletool-all-*.jar' 2>/dev/null | sort -V | tail -n 1) \
+    && [[ -n "$jar" ]]; then
+    bundletool=(java -jar "$jar")
 else
     echo "bundletool not found: download bundletool-all-*.jar from" >&2
-    echo "https://github.com/google/bundletool/releases and set BUNDLETOOL to its path" >&2
+    echo "https://github.com/google/bundletool/releases into ~/.local/share/bundletool/" >&2
     exit 1
 fi
 
@@ -73,7 +76,7 @@ echo "Signed bundle: $out"
 if [[ "${1:-}" == "--install" ]]; then
     "${bundletool[@]}" build-apks --bundle="$out" --output="$work/app.apks" --overwrite \
         --connected-device --ks="$KEYSTORE" --ks-key-alias="$KEY_ALIAS" \
-        --ks-pass=env:KEYSTORE_PASSWORD
+        --ks-pass="pass:$KEYSTORE_PASSWORD"
     "${bundletool[@]}" install-apks --apks="$work/app.apks"
     echo "Installed on the connected phone"
 fi
