@@ -78,7 +78,9 @@ component TextField inherits Rectangle {
 
 export component AddCardScreen inherits Rectangle {
 	in property <bool> editing: false;
+	in property <bool> camera-available: false;
 	callback back-requested();
+	callback scan-requested();
 	callback card-saved(string, string, color, CodeFormat);
 
 	in-out property <string> card-name: "";
@@ -86,6 +88,11 @@ export component AddCardScreen inherits Rectangle {
 	in-out property <CodeFormat> format: CodeFormat.code128;
 	in-out property <color> selected-color: #3044D6;
 	in-out property <bool> saved: false;
+
+	// The color picker lives in a sheet over the form: inside the scrolling
+	// form, a vertical drag on the color square would scroll instead.
+	property <bool> show-color-sheet: false;
+	property <[color]> presets: [#C62828, #E8590C, #F9A825, #2E7D32, #00838F, #3044D6, #6A1B9A, #2E3134];
 
 	property <float> hue: 232;
 	property <float> saturation: 0.78;
@@ -101,12 +108,17 @@ export component AddCardScreen inherits Rectangle {
 
 	// Moves the picker handles to match `selected-color`, e.g. when editing a card.
 	public function sync-color-picker() {
-		root.hue = root.selected-color.to-hsv().hue;
-		root.saturation = root.selected-color.to-hsv().saturation;
-		root.brightness = root.selected-color.to-hsv().value;
+		root.show-color-sheet = false;
+		root.move-picker-to-color();
 		if root.format != CodeFormat.qr {
 			root.last-barcode-format = root.format;
 		}
+	}
+
+	function move-picker-to-color() {
+		root.hue = root.selected-color.to-hsv().hue;
+		root.saturation = root.selected-color.to-hsv().saturation;
+		root.brightness = root.selected-color.to-hsv().value;
 	}
 
 	pure function hex-pair(value: int) -> string {
@@ -138,15 +150,20 @@ export component AddCardScreen inherits Rectangle {
 		}
 	}
 
-	function select-plane-color(x: length, y: length) {
-		root.saturation = clamp(x / color-plane.width, 0, 1);
-		root.brightness = clamp(1 - y / color-plane.height, 0, 1);
+	function select-plane-color(x: length, y: length, width: length, height: length) {
+		root.saturation = clamp(x / width, 0, 1);
+		root.brightness = clamp(1 - y / height, 0, 1);
 		root.selected-color = hsv(root.hue, root.saturation, root.brightness);
 	}
 
-	function select-hue(x: length) {
-		root.hue = clamp(x / hue-track.width * 360, 0, 360);
+	function select-hue(x: length, width: length) {
+		root.hue = clamp(x / width * 360, 0, 360);
 		root.selected-color = hsv(root.hue, root.saturation, root.brightness);
+	}
+
+	function select-preset(value: color) {
+		root.selected-color = value;
+		root.move-picker-to-color();
 	}
 
 	preferred-width: 390px;
@@ -213,6 +230,70 @@ export component AddCardScreen inherits Rectangle {
 				padding-top: 6px;
 				padding-bottom: 12px;
 				spacing: 10px;
+				// Keep the rows together when the form is shorter than the screen.
+				alignment: start;
+
+				if root.camera-available: Rectangle {
+					height: 64px;
+					border-radius: 14px;
+					border-width: 1.5px;
+					border-color: #3044D680;
+					background: scan-touch.pressed ? #E7E9F8 : #FFFFFF;
+
+					HorizontalLayout {
+						padding-left: 16px;
+						padding-right: 16px;
+						spacing: 14px;
+
+						VerticalLayout {
+							alignment: center;
+
+							// Camera icon
+							Rectangle {
+								width: 22px;
+								height: 17px;
+								border-width: 2px;
+								border-color: #3044D6;
+								border-radius: 4px;
+
+								Rectangle {
+									width: 8px;
+									height: 8px;
+									border-width: 2px;
+									border-color: #3044D6;
+									border-radius: 4px;
+								}
+							}
+						}
+
+						VerticalLayout {
+							alignment: center;
+							spacing: 2px;
+
+							Text {
+								text: "Scan your card";
+								color: #3044D6;
+								font-family: "Inter";
+								font-size: 15px;
+								font-weight: 600;
+							}
+
+							Text {
+								text: "Reads the code and picks the card color";
+								color: #595C6A;
+								font-family: "Inter";
+								font-size: 12px;
+							}
+						}
+					}
+
+					scan-touch := TouchArea {
+						mouse-cursor: pointer;
+						clicked => { root.scan-requested(); }
+					}
+				}
+
+				if root.camera-available: Rectangle { height: 6px; }
 
 				SectionLabel { text: "Card name"; }
 
@@ -326,83 +407,24 @@ export component AddCardScreen inherits Rectangle {
 
 				SectionLabel { text: "Card color"; }
 
-				color-plane := Rectangle {
-					height: 126px;
-					background: hsv(root.hue, 1, 1);
-					border-radius: 12px;
-					clip: true;
-
-					Rectangle {
-						background: @linear-gradient(90deg, #FFFFFF 0%, #FFFFFF00 100%);
-					}
-
-					Rectangle {
-						background: @linear-gradient(180deg, #00000000 0%, #000000 100%);
-					}
-
-					Rectangle {
-						x: root.saturation * parent.width - 8px;
-						y: (1 - root.brightness) * parent.height - 8px;
-						width: 16px;
-						height: 16px;
-						border-width: 2px;
-						border-color: #FFFFFF;
-						border-radius: 8px;
-					}
-
-					TouchArea {
-						pointer-event(event) => {
-							if event.kind == PointerEventKind.down {
-								root.select-plane-color(self.mouse-x, self.mouse-y);
-							}
-						}
-						moved => { root.select-plane-color(self.mouse-x, self.mouse-y); }
-					}
-				}
-
-				hue-track := Rectangle {
-					height: 16px;
-					border-radius: 8px;
-					background: @linear-gradient(90deg, #FF0000 0%, #FFFF00 17%, #00FF00 33%, #00FFFF 50%, #0000FF 67%, #FF00FF 83%, #FF0000 100%);
-
-					Rectangle {
-						x: root.hue / 360 * parent.width - 9px;
-						y: -1px;
-						width: 18px;
-						height: 18px;
-						border-width: 2px;
-						border-color: #FFFFFF;
-						border-radius: 9px;
-					}
-
-					TouchArea {
-						pointer-event(event) => {
-							if event.kind == PointerEventKind.down {
-								root.select-hue(self.mouse-x);
-							}
-						}
-						moved => { root.select-hue(self.mouse-x); }
-					}
-				}
-
 				Rectangle {
-					height: 45px;
-					background: #FFFFFF;
+					height: 48px;
+					background: color-row-touch.pressed ? #F2F1EE : #FFFFFF;
 					border-width: 1px;
 					border-color: #D8D9E1;
-					border-radius: 12px;
+					border-radius: 14px;
 
 					HorizontalLayout {
 						padding-left: 12px;
-						padding-right: 15px;
+						padding-right: 14px;
 						spacing: 10px;
 						cross-axis-alignment: center;
 
 						Rectangle {
-							width: 22px;
-							height: 22px;
+							width: 26px;
+							height: 26px;
 							background: root.selected-color;
-							border-radius: 6px;
+							border-radius: 7px;
 						}
 
 						Text {
@@ -410,17 +432,23 @@ export component AddCardScreen inherits Rectangle {
 							text: root.color-to-hex(root.selected-color);
 							color: #171B29;
 							font-family: "Inter";
-							font-size: 13px;
+							font-size: 14px;
 							vertical-alignment: center;
 						}
 
 						Text {
-							text: "HEX";
-							color: #595C6A;
+							text: "Change";
+							color: #3044D6;
 							font-family: "Inter";
-							font-size: 11px;
+							font-size: 14px;
+							font-weight: 600;
 							vertical-alignment: center;
 						}
+					}
+
+					color-row-touch := TouchArea {
+						mouse-cursor: pointer;
+						clicked => { root.show-color-sheet = true; }
 					}
 				}
 			}
@@ -447,6 +475,146 @@ export component AddCardScreen inherits Rectangle {
 				clicked => {
 					root.saved = true;
 					root.card-saved(root.card-name, root.barcode-number, root.selected-color, root.format);
+				}
+			}
+		}
+	}
+
+	if root.show-color-sheet: Rectangle {
+		background: #00000066;
+
+		TouchArea {
+			clicked => { root.show-color-sheet = false; }
+		}
+
+		Rectangle {
+			y: parent.height - self.height;
+			height: sheet-layout.preferred-height;
+			background: #FAF9F6;
+			border-top-left-radius: 24px;
+			border-top-right-radius: 24px;
+
+			// Swallow taps so they don't close the sheet.
+			TouchArea { }
+
+			sheet-layout := VerticalLayout {
+				padding-left: root.side-padding;
+				padding-right: root.side-padding;
+				padding-top: 24px;
+				padding-bottom: 24px;
+				spacing: 14px;
+
+				Text {
+					text: "Card color";
+					color: #171B29;
+					font-family: "Inter";
+					font-size: 24px;
+					font-weight: 700;
+				}
+
+				HorizontalLayout {
+					height: 34px;
+					spacing: 8px;
+
+					for preset in root.presets: Rectangle {
+						horizontal-stretch: 1;
+						border-radius: 17px;
+						background: preset;
+						border-width: preset == root.selected-color ? 3px : 0px;
+						border-color: #FFFFFF;
+						drop-shadow-blur: preset == root.selected-color ? 4px : 0px;
+						drop-shadow-color: #00000066;
+
+						TouchArea {
+							mouse-cursor: pointer;
+							clicked => { root.select-preset(preset); }
+						}
+					}
+				}
+
+				Rectangle {
+					height: 180px;
+					background: hsv(root.hue, 1, 1);
+					border-radius: 12px;
+					clip: true;
+
+					Rectangle {
+						background: @linear-gradient(90deg, #FFFFFF 0%, #FFFFFF00 100%);
+					}
+
+					Rectangle {
+						background: @linear-gradient(180deg, #00000000 0%, #000000 100%);
+					}
+
+					Rectangle {
+						x: root.saturation * parent.width - 10px;
+						y: (1 - root.brightness) * parent.height - 10px;
+						width: 20px;
+						height: 20px;
+						border-width: 3px;
+						border-color: #FFFFFF;
+						border-radius: 10px;
+					}
+
+					TouchArea {
+						pointer-event(event) => {
+							if event.kind == PointerEventKind.down {
+								root.select-plane-color(self.mouse-x, self.mouse-y, self.width, self.height);
+							}
+						}
+						moved => { root.select-plane-color(self.mouse-x, self.mouse-y, self.width, self.height); }
+					}
+				}
+
+				Rectangle {
+					height: 28px;
+
+					Rectangle {
+						height: 18px;
+						border-radius: 9px;
+						background: @linear-gradient(90deg, #FF0000 0%, #FFFF00 17%, #00FF00 33%, #00FFFF 50%, #0000FF 67%, #FF00FF 83%, #FF0000 100%);
+					}
+
+					Rectangle {
+						x: root.hue / 360 * parent.width - 12px;
+						width: 24px;
+						height: 24px;
+						border-width: 3px;
+						border-color: #FFFFFF;
+						border-radius: 12px;
+						background: hsv(root.hue, 1, 1);
+					}
+
+					// Taller than the bar so it is easy to grab with a finger.
+					TouchArea {
+						pointer-event(event) => {
+							if event.kind == PointerEventKind.down {
+								root.select-hue(self.mouse-x, self.width);
+							}
+						}
+						moved => { root.select-hue(self.mouse-x, self.width); }
+					}
+				}
+
+				Rectangle {
+					height: 50px;
+					background: done-touch.pressed ? #2536B0 : #3044D6;
+					border-radius: 14px;
+
+					Text {
+						text: "Done";
+						color: #FFFFFF;
+						font-family: "Inter";
+						font-size: 15px;
+						font-weight: 600;
+						horizontal-alignment: center;
+						vertical-alignment: center;
+					}
+
+					done-touch := TouchArea {
+						mouse-cursor: pointer;
+						clicked => { root.show-color-sheet = false; }
+					}
 				}
 			}
 		}

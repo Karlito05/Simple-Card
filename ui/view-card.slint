@@ -129,7 +129,6 @@ component Heading inherits Rectangle {
     height: 64px;
 
     HorizontalLayout {
-        alignment: start;
         spacing: 8px;
 
         VerticalLayout {
@@ -159,6 +158,9 @@ component Heading inherits Rectangle {
         }
 
         Text {
+            // Fill the rest of the row so the width follows the current name.
+            horizontal-stretch: 1;
+            min-width: 0px;
             color: #171B29;
             text: root.card-name;
             font-family: "Inter";
@@ -167,6 +169,7 @@ component Heading inherits Rectangle {
             horizontal-alignment: left;
             vertical-alignment: center;
             letter-spacing: -1.35px;
+            overflow: elide;
         }
     }
 }
@@ -272,7 +275,6 @@ export component CardDetailPage inherits Rectangle {
         padding-top: 20px;
         padding-bottom: 24px;
         spacing: 16px;
-        alignment: start;
 
         Heading {
             card-name: root.card-name;
@@ -282,6 +284,11 @@ export component CardDetailPage inherits Rectangle {
         LoyaltyCode {
             barcode-number: root.barcode-number;
             format: root.format;
+        }
+
+        // Pushes the buttons to the bottom of the screen.
+        Rectangle {
+            vertical-stretch: 1;
         }
 
         EditButton {

@@ -1,0 +1,234 @@
+import "../fonts/inter-bold.ttf";
+import "../fonts/inter-semi-bold.ttf";
+
+component TextButton inherits Rectangle {
+	in property <string> label;
+	callback clicked();
+
+	height: 44px;
+	width: label-text.preferred-width + 32px;
+	border-radius: 22px;
+	background: touch.pressed ? #FFFFFF33 : #FFFFFF1A;
+
+	label-text := Text {
+		text: root.label;
+		color: #FFFFFF;
+		font-family: "Inter";
+		font-size: 14px;
+		font-weight: 600;
+		horizontal-alignment: center;
+		vertical-alignment: center;
+	}
+
+	touch := TouchArea {
+		mouse-cursor: pointer;
+		clicked => { root.clicked(); }
+	}
+}
+
+// Full-screen viewfinder. Step 0 finds the code on the back of the card by
+// itself; step 1 takes the card color from a photo of the front.
+export component ScanScreen inherits Rectangle {
+	in property <image> frame;
+	in property <string> status;
+	in property <int> step;
+	in property <string> found-code;
+	callback back-requested();
+	callback skip-requested();
+	callback capture-requested();
+	callback rescan-requested();
+
+	// The guide frame has the shape of a credit-card sized loyalty card.
+	property <length> guide-width: root.width - 48px;
+	property <length> guide-height: root.guide-width / 1.586;
+	property <length> guide-x: (root.width - root.guide-width) / 2;
+	property <length> guide-y: (root.height - root.guide-height) / 2 - 40px;
+	property <color> shade: #000000A0;
+
+	background: #0E1018;
+
+	Image {
+		width: 100%;
+		height: 100%;
+		source: root.frame;
+		image-fit: cover;
+	}
+
+	Rectangle {
+		y: 0px;
+		height: root.guide-y;
+		background: root.shade;
+	}
+
+	Rectangle {
+		y: root.guide-y + root.guide-height;
+		height: root.height - self.y;
+		background: root.shade;
+	}
+
+	Rectangle {
+		x: 0px;
+		y: root.guide-y;
+		width: root.guide-x;
+		height: root.guide-height;
+		background: root.shade;
+	}
+
+	Rectangle {
+		x: root.guide-x + root.guide-width;
+		y: root.guide-y;
+		width: root.width - self.x;
+		height: root.guide-height;
+		background: root.shade;
+	}
+
+	Rectangle {
+		x: root.guide-x;
+		y: root.guide-y;
+		width: root.guide-width;
+		height: root.guide-height;
+		border-width: 3px;
+		border-color: root.step == 1 ? #FFFFFF : #FFFFFFCC;
+		border-radius: 18px;
+	}
+
+	// Header
+	HorizontalLayout {
+		x: 0px;
+		y: 20px;
+		width: root.width;
+		height: 64px;
+		padding-left: 24px;
+		padding-right: 24px;
+		spacing: 8px;
+		alignment: start;
+
+		VerticalLayout {
+			alignment: center;
+
+			Rectangle {
+				width: 32px;
+				height: 32px;
+				border-radius: 16px;
+				background: back-touch.pressed ? #CCCCCC : #FFFFFF;
+
+				Image {
+					width: 8px;
+					height: 12px;
+					source: @image-url("../assets/image-8fbdb44d5dc102f4.svg");
+					image-fit: fill;
+				}
+
+				back-touch := TouchArea {
+					mouse-cursor: pointer;
+					clicked => { root.back-requested(); }
+				}
+			}
+		}
+
+		VerticalLayout {
+			alignment: center;
+
+			Text {
+				text: root.step == 0 ? "Back of the card" : "Front of the card";
+				color: #FFFFFF;
+				font-family: "Inter";
+				font-size: 24px;
+				font-weight: 700;
+			}
+
+			Text {
+				text: "Step \{root.step + 1} of 2";
+				color: #FFFFFFB0;
+				font-family: "Inter";
+				font-size: 13px;
+			}
+		}
+	}
+
+	// Instructions above the guide frame
+	Text {
+		x: 24px;
+		y: root.guide-y - self.height - 16px;
+		width: root.width - 48px;
+		text: root.status != "" ? root.status
+			: root.step == 0 ? "Fit the barcode or QR code inside the frame. It is found automatically."
+			: "Fit the front of the card inside the frame, then take a photo for its color.";
+		color: #FFFFFF;
+		font-family: "Inter";
+		font-size: 15px;
+		font-weight: 600;
+		horizontal-alignment: center;
+		wrap: word-wrap;
+	}
+
+	// Result of step 1, under the guide frame
+	if root.step == 1: Rectangle {
+		x: (root.width - self.width) / 2;
+		y: root.guide-y + root.guide-height + 16px;
+		width: min(found-text.preferred-width + 32px, root.width - 48px);
+		height: 36px;
+		border-radius: 18px;
+		background: #1F8A4C;
+
+		found-text := Text {
+			width: parent.width - 32px;
+			text: "✓ Code found: " + root.found-code;
+			color: #FFFFFF;
+			font-family: "Inter";
+			font-size: 13px;
+			font-weight: 600;
+			horizontal-alignment: center;
+			vertical-alignment: center;
+			overflow: elide;
+		}
+	}
+
+	// Controls
+	VerticalLayout {
+		x: 0px;
+		y: root.height - self.height - 32px;
+		width: root.width;
+		spacing: 18px;
+		alignment: end;
+
+		if root.step == 1: HorizontalLayout {
+			alignment: center;
+
+			Rectangle {
+				width: 76px;
+				height: 76px;
+				border-radius: 38px;
+				border-width: 4px;
+				border-color: #FFFFFF;
+
+				Rectangle {
+					width: 60px;
+					height: 60px;
+					border-radius: 30px;
+					background: shutter-touch.pressed ? #CCCCCC : #FFFFFF;
+				}
+
+				shutter-touch := TouchArea {
+					mouse-cursor: pointer;
+					clicked => { root.capture-requested(); }
+				}
+			}
+		}
+
+		HorizontalLayout {
+			alignment: center;
+			spacing: 12px;
+
+			if root.step == 1: TextButton {
+				label: "Scan again";
+				clicked => { root.rescan-requested(); }
+			}
+
+			TextButton {
+				label: root.step == 0 ? "Type the number instead" : "Skip color";
+				clicked => { root.skip-requested(); }
+			}
+		}
+	}
+}

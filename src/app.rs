@@ -18,6 +18,9 @@ pub fn run(storage_path: PathBuf) -> Result<(), PlatformError> {
         Err(error) => eprintln!("Could not load saved cards: {error}"),
     }
 
+    #[cfg(target_os = "android")]
+    connect_camera(&main_window);
+
     main_window.on_cards_changed(move |cards: ModelRc<crate::Card>| {
         if let Err(error) = persistence::save(&storage_path, &cards) {
             eprintln!("Could not save cards: {error}");
@@ -25,6 +28,28 @@ pub fn run(storage_path: PathBuf) -> Result<(), PlatformError> {
     });
 
     main_window.run()
+}
+
+#[cfg(target_os = "android")]
+fn connect_camera(main_window: &AppWindow) {
+    use crate::camera;
+
+    main_window.set_camera_available(true);
+    let window = main_window.as_weak();
+    main_window.on_camera_start(move || camera::start(window.clone()));
+    let window = main_window.as_weak();
+    main_window.on_camera_stop(move || {
+        camera::stop();
+        if let Some(window) = window.upgrade() {
+            window.set_camera_frame(Default::default());
+        }
+    });
+    let window = main_window.as_weak();
+    main_window.on_camera_capture(move || {
+        if let (Some(color), Some(window)) = (camera::capture_color(), window.upgrade()) {
+            window.invoke_front_captured(color);
+        }
+    });
 }
 
 #[cfg(not(target_os = "android"))]

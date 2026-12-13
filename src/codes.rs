@@ -88,7 +88,8 @@ fn encode(format: CodeFormat, value: &str) -> Result<Encoded, &'static str> {
                 return Err("Code 128 allows only plain letters, digits and symbols");
             }
             // Character set C packs digit pairs and gives a shorter code.
-            let set = if value.len().is_multiple_of(2) && value.bytes().all(|b| b.is_ascii_digit()) {
+            let set = if value.len().is_multiple_of(2) && value.bytes().all(|b| b.is_ascii_digit())
+            {
                 'Ć'
             } else {
                 'Ɓ'

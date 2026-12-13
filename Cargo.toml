@@ -19,6 +19,7 @@ serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 qrcode = { version = "0.15", default-features = false }
 barcoders = { version = "2", default-features = false, features = ["std"] }
+rxing = { version = "0.9", default-features = false, features = ["decoders", "oned", "qrcode", "encoding_rs"] }
 
 [build-dependencies]
 slint-build = "1.19.0"
@@ -27,8 +28,21 @@ slint-build = "1.19.0"
 codegen-units = 1
 lto = true
 
+[target.'cfg(target_os = "android")'.dependencies]
+jni = "0.21"
+ndk-sys = { version = "0.6", features = ["media"] }
+
+[[package.metadata.android.uses_permission]]
+name = "android.permission.CAMERA"
+
+[[package.metadata.android.uses_feature]]
+name = "android.hardware.camera"
+required = false
+
 [[package.metadata.android.application.activity]]
 name = "android.app.NativeActivity"
+# The camera preview assumes the natural portrait orientation.
+orientation = "portrait"
 
 [[package.metadata.android.application.activity.meta_data]]
 name = "android.app.lib_name"

@@ -1,6 +1,8 @@
 mod app;
 mod codes;
 mod persistence;
+#[cfg(test)]
+mod scan;
 
 slint::include_modules!();
 
