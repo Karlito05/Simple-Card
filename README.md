@@ -30,6 +30,34 @@ cargo run
 cargo apk2 run --lib --target aarch64-linux-android
 ```
 
+## Release for Google Play
+
+Play takes an Android App Bundle (`.aab`); `cargo apk2` builds an APK, so
+`scripts/release.sh` builds the APK and converts it. It needs
+[bundletool](https://github.com/google/bundletool/releases) (`bundletool-all-*.jar`)
+and an upload key, made once and kept out of the repository:
+
+```sh
+keytool -genkeypair -v -keystore ~/simple-card-upload.jks -alias upload \
+  -keyalg RSA -keysize 4096 -validity 10000
+```
+
+Raise `version` in `Cargo.toml` for every upload, then:
+
+```sh
+BUNDLETOOL=~/bundletool-all.jar KEYSTORE=~/simple-card-upload.jks \
+  KEYSTORE_PASSWORD=... scripts/release.sh            # add --install to try it on a phone
+```
+
+The bundle is written to `target/release/simple_card-<version>.aab`.
+
+## App icon
+
+The icon sources are in `icon/`: `foreground.png` (1024x1024, transparent, artwork
+inside the central 620 px circle), `background.txt` (a color) and an optional
+`monochrome.png` for themed icons. After changing them, run `scripts/make_icons.py`
+(needs Pillow) to regenerate `res/` and `icon/play-store-512.png`, the store icon.
+
 ## Live preview
 
 ```sh
