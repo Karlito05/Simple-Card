@@ -1,0 +1,150 @@
+import "../fonts/inter-bold.ttf";
+import "../fonts/inter-semi-bold.ttf";
+import { ScrollView } from "std-widgets.slint";
+
+component Card inherits Rectangle {
+    in property <string> name;
+    in property <color> background_color;
+    callback clicked();
+
+    min-height: self.width / 2;
+    background: touch.pressed ? background_color.darker(0.2)
+        : touch.has-hover ? background_color.brighter(0.1)
+        : background_color;
+    border-radius: 16px;
+    clip: true;
+    animate background { duration: 120ms; }
+
+    Text {
+        color: #FFFFFF;
+        text: root.name;
+        font-family: "Inter";
+        font-size: 16px;
+        font-weight: 600;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+  component AddCard inherits Rectangle {
+    callback clicked();
+    property <color> background_color: #FAF9F6;
+
+    border-color: #3044D680;
+    border-width: 2px;
+    border-radius: 16px;
+    min-height: self.width / 2;
+    background: touch.pressed ? background_color.darker(0.2)
+        : touch.has-hover ? background_color.brighter(0.1)
+        : background_color;
+    clip: true;
+    animate background { duration: 120ms; }
+
+    VerticalLayout {
+        width: parent.width;
+        height: parent.height;
+        spacing: 8px;
+        alignment: center;
+
+        Rectangle {
+            Image {
+                width: 16px;
+                height: 16px;
+                source: @image-url("../assets/image-1711537f80925eee.svg");
+                image-fit: fill;
+            }
+        }
+
+        Text {
+            preferred-width: 98px;
+            horizontal-stretch: 0;
+            vertical-stretch: 0;
+            color: #3044D6;
+            text: "Add a new card";
+            font-family: "Inter";
+            font-size: 13px;
+            font-weight: 600;
+            horizontal-alignment: center;
+        }
+    }
+
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+
+
+export component CardsPage inherits Rectangle {
+    in-out property <[{ name: string, color: color, barcode: string }]> cards: [];
+    callback add-card-requested();
+    callback card-selected(int);
+
+    preferred-width: 390px;
+    preferred-height: 844px;
+    background: #FAF9F6;
+
+    property <length> side-padding: min(24px, root.width / 16);
+    property <int> columns: 2;
+    property <length> gap: 12px;
+    property <length> card-width: (root.width - 2 * root.side-padding - (root.columns - 1) * root.gap) / root.columns;
+    property <length> card-height: root.card-width / 2;
+    property <int> rows: ceil((cards.length + 1) / root.columns);
+
+    VerticalLayout {
+        x: 0px;
+        y: 0px;
+        height: 100%;
+        padding-left: root.side-padding;
+        padding-right: root.side-padding;
+        padding-top: 20px;
+
+        Text {
+            color: #171B29;
+            text: "Your Cards";
+            font-family: "Inter";
+            font-size: 32px;
+            font-weight: 700;
+            letter-spacing: -1.35px;
+            horizontal-alignment: left;
+            vertical-alignment: center;
+            height: 64px;
+        }
+
+        Rectangle {
+            height: 8px;
+        }
+
+        ScrollView {
+            vertical-stretch: 1;
+            horizontal-scrollbar-policy: always-off;
+            vertical-scrollbar-policy: always-off;
+            content-width: self.width;
+            content-height: root.rows * root.card-height + (root.rows - 1) * root.gap + 8px;
+
+            for card[i] in root.cards: Card {
+                x: mod(i, root.columns) * (root.card-width + root.gap);
+                y: floor(i / root.columns) * (root.card-height + root.gap);
+                width: root.card-width;
+                height: root.card-height;
+                name: card.name;
+                background_color: card.color;
+                clicked => { root.card-selected(i); }
+            }
+
+            AddCard {
+                x: mod(cards.length, root.columns) * (root.card-width + root.gap);
+                y: floor(cards.length / root.columns) * (root.card-height + root.gap);
+                width: root.card-width;
+                height: root.card-height;
+                clicked => { root.add-card-requested(); }
+            }
+        }
+    }
+}

@@ -1,0 +1,560 @@
+import "../fonts/inter-bold.ttf";
+import "../fonts/inter-semi-bold.ttf";
+import { ScrollView } from "std-widgets.slint";
+
+component PhotoTarget inherits Rectangle {
+	in property <string> title;
+	in property <bool> completed;
+	callback requested();
+
+	height: 90px;
+	min-width: 0px;
+	preferred-width: 0px;
+	horizontal-stretch: 1;
+	background: #FFFFFF;
+	border-width: 1px;
+	border-color: #D8D9E1;
+	border-radius: 16px;
+	clip: true;
+
+	VerticalLayout {
+		alignment: center;
+		cross-axis-alignment: center;
+		spacing: 5px;
+
+		if !root.completed: Rectangle {
+			width: 20px;
+			height: 16px;
+			border-width: 1.7px;
+			border-color: #3044D6;
+			border-radius: 3px;
+
+			Rectangle {
+				x: 4px;
+				y: -4px;
+				width: 7px;
+				height: 4px;
+				background: #FFFFFF;
+				border-width: 1.5px;
+				border-color: #3044D6;
+				border-top-left-radius: 2px;
+				border-top-right-radius: 2px;
+			}
+
+			Rectangle {
+				x: 6px;
+				y: 3px;
+				width: 7px;
+				height: 7px;
+				border-width: 1.5px;
+				border-color: #3044D6;
+				border-radius: 4px;
+			}
+		}
+
+		if root.completed: Text {
+			text: "✓";
+			color: #3044D6;
+			font-family: "Inter";
+			font-size: 19px;
+			font-weight: 700;
+			horizontal-alignment: center;
+	}
+
+		Text {
+			text: root.title;
+			color: #171B29;
+			font-family: "Inter";
+			font-size: 13px;
+			font-weight: 600;
+			horizontal-alignment: center;
+		}
+
+		Text {
+			text: root.completed ? "Photo added" : "Take photo";
+			color: #595C6A;
+			font-family: "Inter";
+			font-size: 12px;
+			horizontal-alignment: center;
+		}
+	}
+
+	photo-touch := TouchArea {
+		mouse-cursor: pointer;
+		clicked => { root.requested(); }
+	}
+}
+
+export component AddCardScreen inherits Rectangle {
+	in property <bool> editing: false;
+	callback back-requested();
+	callback front-photo-requested();
+	callback back-photo-requested();
+	callback color-from-photo-requested();
+	callback card-saved(string, string, color);
+
+	in-out property <string> card-name: "";
+	in-out property <string> barcode-number: "";
+	in-out property <bool> front-photo-complete: false;
+	in-out property <bool> back-photo-complete: false;
+	in-out property <bool> manual-barcode-mode: false;
+	in-out property <color> selected-color: #3044D6;
+	out property <string> hex-value: root.color-to-hex(root.selected-color);
+	in-out property <float> hue: 232;
+	in-out property <float> saturation: 0.78;
+	in-out property <float> brightness: 0.84;
+	in-out property <bool> saved: false;
+	property <bool> can-save: root.card-name != "" && (root.manual-barcode-mode ? root.barcode-number != "" : root.front-photo-complete && root.back-photo-complete);
+	property <length> side-padding: min(24px, root.width / 16);
+	property <[string]> hex-digits: ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "A", "B", "C", "D", "E", "F"];
+
+	pure function hex-pair(value: int) -> string {
+		return root.hex-digits[floor(value / 16)] + root.hex-digits[mod(value, 16)];
+	}
+
+	pure function color-to-hex(value: color) -> string {
+		return "#" + root.hex-pair(value.red) + root.hex-pair(value.green) + root.hex-pair(value.blue);
+	}
+
+	function select-plane-color(x: length, y: length) {
+		root.saturation = x / color-plane.width;
+		root.brightness = 1 - y / color-plane.height;
+		if root.saturation < 0 { root.saturation = 0; }
+		if root.saturation > 1 { root.saturation = 1; }
+		if root.brightness < 0 { root.brightness = 0; }
+		if root.brightness > 1 { root.brightness = 1; }
+		root.selected-color = hsv(root.hue, root.saturation, root.brightness);
+	}
+
+	function select-hue(x: length) {
+		root.hue = x / hue-track.width * 360;
+		if root.hue < 0 { root.hue = 0; }
+		if root.hue > 360 { root.hue = 360; }
+		root.selected-color = hsv(root.hue, root.saturation, root.brightness);
+	}
+
+	height: 100%;
+	preferred-width: 390px;
+	preferred-height: 844px;
+	background: #FAF9F6;
+
+	VerticalLayout {
+		x: 0px;
+		y: 0px;
+		height: 100%;
+		padding-left: root.side-padding;
+		padding-right: root.side-padding;
+		padding-top: 20px;
+		padding-bottom: 24px;
+
+		HorizontalLayout {
+			height: 64px;
+			alignment: start;
+			spacing: 8px;
+
+			VerticalLayout {
+				width: 32px;
+				height: 64px;
+				alignment: center;
+
+				Rectangle {
+					width: 32px;
+					height: 32px;
+					border-radius: 16px;
+					background: header-back-touch.pressed ? #CCCCCC
+						: header-back-touch.has-hover ? #F2F1EE
+						: #FFFFFF;
+
+					Image {
+						x: 12px;
+						y: 10px;
+						width: 8px;
+						height: 12px;
+						source: @image-url("../assets/image-8fbdb44d5dc102f4.svg");
+						image-fit: fill;
+					}
+
+					header-back-touch := TouchArea {
+						mouse-cursor: pointer;
+						clicked => { root.back-requested(); }
+					}
+				}
+			}
+
+			Text {
+				text: root.editing ? "Edit card" : "Add a card";
+				color: #171B29;
+				font-family: "Inter";
+				font-size: 32px;
+				font-weight: 700;
+				letter-spacing: -1.35px;
+				vertical-alignment: center;
+			}
+		}
+
+		ScrollView {
+			vertical-stretch: 1;
+			horizontal-scrollbar-policy: always-off;
+			vertical-scrollbar-policy: always-off;
+
+			VerticalLayout {
+				Rectangle { height: 18px; }
+
+		VerticalLayout {
+			height: 172px;
+			spacing: 10px;
+
+			if !root.manual-barcode-mode: Text {
+				text: "Card photos";
+				color: #171B29;
+				font-family: "Inter";
+				font-size: 16px;
+				font-weight: 600;
+				height: 20px;
+			}
+
+			if !root.manual-barcode-mode: HorizontalLayout {
+				height: 90px;
+				spacing: 12px;
+
+				PhotoTarget {
+					width: (root.width - 2 * root.side-padding - 12px) / 2;
+					title: "Front of card";
+					completed: root.front-photo-complete;
+					requested => {
+						root.front-photo-requested();
+						root.front-photo-complete = true;
+					}
+				}
+
+				PhotoTarget {
+					width: (root.width - 2 * root.side-padding - 12px) / 2;
+					title: "Back of card";
+					completed: root.back-photo-complete;
+					requested => {
+						root.back-photo-requested();
+						root.back-photo-complete = true;
+					}
+				}
+			}
+
+			if !root.manual-barcode-mode: Rectangle {
+				height: 36px;
+				background: #FFFFFF;
+				border-width: 1px;
+				border-color: #D8D9E1;
+				border-radius: 12px;
+
+				Text {
+					text: "Enter barcode manually";
+					color: #3044D6;
+					font-family: "Inter";
+					font-size: 13px;
+					font-weight: 600;
+					horizontal-alignment: center;
+					vertical-alignment: center;
+				}
+
+				TouchArea {
+					mouse-cursor: pointer;
+					clicked => { root.manual-barcode-mode = true; }
+				}
+			}
+
+			if root.manual-barcode-mode: VerticalLayout {
+				spacing: 10px;
+
+				Text {
+					text: "Barcode number";
+					color: #171B29;
+					font-family: "Inter";
+					font-size: 16px;
+					font-weight: 600;
+					height: 20px;
+				}
+
+				Rectangle {
+					height: 48px;
+					background: #FFFFFF;
+					border-width: 1px;
+					border-color: #D8D9E1;
+					border-radius: 14px;
+
+					TextInput {
+						x: 14px;
+						width: parent.width - 28px;
+						height: parent.height;
+						text <=> root.barcode-number;
+						color: #171B29;
+						font-family: "Inter";
+						font-size: 14px;
+						vertical-alignment: center;
+					}
+
+					if root.barcode-number == "": Text {
+						x: 14px;
+						text: "Enter the numbers below the barcode";
+						color: #737583;
+						font-family: "Inter";
+						font-size: 14px;
+						vertical-alignment: center;
+					}
+				}
+
+				Text {
+					text: "Enter the digits printed beneath the barcode.";
+					color: #737583;
+					font-family: "Inter";
+					font-size: 12px;
+				}
+
+				Rectangle {
+					height: 36px;
+					Text {
+						text: "Use card photos instead";
+						color: #3044D6;
+						font-family: "Inter";
+						font-size: 13px;
+						font-weight: 600;
+						horizontal-alignment: center;
+						vertical-alignment: center;
+					}
+
+					TouchArea {
+						mouse-cursor: pointer;
+						clicked => { root.manual-barcode-mode = false; }
+					}
+				}
+			}
+		}
+
+		Rectangle { height: 22px; }
+
+		VerticalLayout {
+			height: 78px;
+			spacing: 10px;
+
+			Text {
+				text: "Card name";
+				color: #171B29;
+				font-family: "Inter";
+				font-size: 16px;
+				font-weight: 600;
+				height: 20px;
+			}
+
+			Rectangle {
+				height: 48px;
+				background: #FFFFFF;
+				border-width: 1px;
+				border-color: #D8D9E1;
+				border-radius: 14px;
+
+				TextInput {
+					x: 14px;
+					width: parent.width - 28px;
+					height: parent.height;
+					text <=> root.card-name;
+					color: #171B29;
+					font-family: "Inter";
+					font-size: 14px;
+					vertical-alignment: center;
+				}
+
+				if root.card-name == "": Text {
+					x: 14px;
+					text: "e.g. Northline Books";
+					color: #737583;
+					font-family: "Inter";
+					font-size: 14px;
+					vertical-alignment: center;
+				}
+			}
+		}
+
+		Rectangle { height: 16px; }
+
+		VerticalLayout {
+			spacing: 10px;
+
+			Text {
+				text: "Card color";
+				color: #171B29;
+				font-family: "Inter";
+				font-size: 16px;
+				font-weight: 600;
+				height: 20px;
+			}
+
+			color-plane := Rectangle {
+				height: 126px;
+				background: hsv(root.hue, 1, 1);
+				border-radius: 12px;
+				clip: true;
+
+				Rectangle {
+					background: @linear-gradient(90deg, #FFFFFF 0%, #FFFFFF00 100%);
+				}
+
+				Rectangle {
+					background: @linear-gradient(180deg, #00000000 0%, #000000 100%);
+				}
+
+				Rectangle {
+					x: root.saturation * parent.width - 8px;
+					y: (1 - root.brightness) * parent.height - 8px;
+					width: 16px;
+					height: 16px;
+					border-width: 2px;
+					border-color: #FFFFFF;
+					border-radius: 8px;
+					background: #00000000;
+				}
+
+				hue-touch := TouchArea {
+					clicked => { root.select-plane-color(self.mouse-x, self.mouse-y); }
+					moved => { root.select-plane-color(self.mouse-x, self.mouse-y); }
+				}
+			}
+
+			hue-track := Rectangle {
+				height: 16px;
+				border-radius: 8px;
+				clip: true;
+				background: @linear-gradient(90deg, #FF0000 0%, #FFFF00 17%, #00FF00 33%, #00FFFF 50%, #0000FF 67%, #FF00FF 83%, #FF0000 100%);
+
+				Rectangle {
+					x: root.hue / 360 * parent.width - 8px;
+					y: -1px;
+					width: 18px;
+					height: 18px;
+					border-width: 2px;
+					border-color: #FFFFFF;
+					border-radius: 9px;
+					background: #00000000;
+				}
+
+				photo-color-touch := TouchArea {
+					clicked => { root.select-hue(self.mouse-x); }
+					moved => { root.select-hue(self.mouse-x); }
+				}
+			}
+
+			Rectangle {
+				height: 45px;
+				background: #FFFFFF;
+				border-width: 1px;
+				border-color: #D8D9E1;
+				border-radius: 12px;
+
+				HorizontalLayout {
+					padding-left: 12px;
+					padding-right: 12px;
+					spacing: 10px;
+					alignment: start;
+					cross-axis-alignment: center;
+
+					Rectangle {
+						width: 22px;
+						height: 22px;
+						background: root.selected-color;
+						border-radius: 6px;
+					}
+
+					Text {
+						text: root.hex-value;
+						color: #171B29;
+						font-family: "Inter";
+						font-size: 13px;
+						vertical-alignment: center;
+					}
+
+				}
+
+				Text {
+					x: parent.width - 50px;
+					width: 35px;
+					height: parent.height;
+					text: "HEX";
+					color: #595C6A;
+					font-family: "Inter";
+					font-size: 11px;
+					horizontal-alignment: right;
+					vertical-alignment: center;
+				}
+			}
+
+			Rectangle {
+				height: 46px;
+				background: #E7E7EF;
+				border-radius: 11px;
+
+				HorizontalLayout {
+					padding-left: 14px;
+					spacing: 10px;
+					alignment: start;
+					cross-axis-alignment: center;
+
+					Image {
+						width: 14px;
+						height: 14px;
+						source: @image-url("../assets/eyedropper.svg");
+						image-fit: contain;
+					}
+
+					Text {
+						text: "Use color from photo";
+						color: #595C6A;
+						font-family: "Inter";
+						font-size: 13px;
+						font-weight: 600;
+						vertical-alignment: center;
+					}
+				}
+
+				touch := TouchArea {
+					mouse-cursor: pointer;
+					clicked => { root.color-from-photo-requested(); }
+				}
+			}
+
+			Text {
+				text: "Take a photo to use its dominant color.";
+				color: #737583;
+				font-family: "Inter";
+				font-size: 12px;
+			}
+		}
+
+			}
+
+		}
+
+		Rectangle {
+			height: 54px;
+			background: root.can-save ? #3044D6 : #E7E7EF;
+			border-radius: 14px;
+
+			Text {
+				text: root.saved ? "Card saved" : root.editing ? "Save changes" : "Save card";
+				color: root.can-save ? #FFFFFF : #626577;
+				font-family: "Inter";
+				font-size: 15px;
+				font-weight: 600;
+				horizontal-alignment: center;
+				vertical-alignment: center;
+			}
+
+			save-touch := TouchArea {
+				enabled: root.can-save;
+				mouse-cursor: pointer;
+				clicked => {
+					if root.can-save {
+						root.saved = true;
+						root.card-saved(root.card-name, root.barcode-number, root.selected-color);
+					}
+				}
+			}
+		}
+	}
+}
