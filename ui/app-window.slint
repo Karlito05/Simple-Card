@@ -1,18 +1,157 @@
-import { Button, VerticalBox } from "std-widgets.slint";
+import { CardsPage, Card } from "./cards.slint";
+import { CardDetailPage } from "./view-card.slint";
+import { AddCardScreen } from "./add-card.slint";
+import { ScanScreen } from "./scan-card.slint";
+import { CodeFormat } from "./codes.slint";
+
+export { CodeFormat, CodeRenderer } from "./codes.slint";
 
 export component AppWindow inherits Window {
-    in-out property <int> counter: 42;
-    callback request-increase-value();
-    VerticalBox {
-        Text {
-            text: "Counter: \{root.counter}";
+    in-out property <[Card]> cards: [];
+    callback cards-changed([Card]);
+    property <int> current-page: 0;
+    property <int> selected-card-index: 0;
+    property <bool> editing-card: false;
+    property <string> form-name: "";
+    property <string> form-barcode: "";
+    property <color> form-color: #3044D6;
+    property <CodeFormat> form-format: CodeFormat.code128;
+    property <bool> form-saved: false;
+
+    // Camera, driven from Rust. Only available on Android.
+    in property <bool> camera-available: false;
+    in property <image> camera-frame;
+    in property <string> camera-status;
+    callback camera-start();
+    callback camera-stop();
+    // Asks Rust for the card color in the current frame; it answers with front-captured.
+    callback camera-capture();
+    property <int> scan-step: 0;
+
+    callback code-scanned(string, CodeFormat);
+    code-scanned(code, format) => {
+        root.form-barcode = code;
+        root.form-format = format;
+        root.scan-step = 1;
+    }
+
+    callback front-captured(color);
+    front-captured(color) => {
+        root.form-color = color;
+        add-card-screen.sync-color-picker();
+        root.close-scanner();
+    }
+
+    function close-scanner() {
+        root.camera-stop();
+        root.current-page = 2;
+    }
+
+    cards-page := CardsPage {
+        visible: root.current-page == 0;
+        cards <=> root.cards;
+
+        add-card-requested => {
+            root.form-name = "";
+            root.form-barcode = "";
+            root.form-color = #3044D6;
+            root.form-format = CodeFormat.code128;
+            root.form-saved = false;
+            root.editing-card = false;
+            add-card-screen.sync-color-picker();
+            root.current-page = 2;
         }
 
-        Button {
-            text: "Increase value";
-            clicked => {
-                root.request-increase-value();
+        card-selected(index) => {
+            root.selected-card-index = index;
+            root.current-page = 1;
+        }
+    }
+
+    CardDetailPage {
+        visible: root.current-page == 1;
+        card-name: root.cards[root.selected-card-index].name;
+        barcode-number: root.cards[root.selected-card-index].code;
+        format: root.cards[root.selected-card-index].format;
+
+        back-requested => { root.current-page = 0; }
+
+        edit-requested => {
+            root.form-name = root.cards[root.selected-card-index].name;
+            root.form-barcode = root.cards[root.selected-card-index].code;
+            root.form-color = root.cards[root.selected-card-index].color;
+            root.form-format = root.cards[root.selected-card-index].format;
+            root.form-saved = false;
+            root.editing-card = true;
+            add-card-screen.sync-color-picker();
+            root.current-page = 2;
+        }
+
+        deleted => {
+            root.cards.remove(root.selected-card-index);
+            root.cards-changed(root.cards);
+            if root.cards.length == 0 {
+                root.selected-card-index = 0;
+            } else if root.selected-card-index >= root.cards.length {
+                root.selected-card-index = root.cards.length - 1;
             }
+            root.current-page = 0;
+        }
+    }
+
+    add-card-screen := AddCardScreen {
+        visible: root.current-page == 2;
+        editing: root.editing-card;
+        camera-available: root.camera-available;
+        card-name <=> root.form-name;
+        barcode-number <=> root.form-barcode;
+        selected-color <=> root.form-color;
+        format <=> root.form-format;
+        saved <=> root.form-saved;
+
+        back-requested => {
+            root.current-page = root.editing-card ? 1 : 0;
+            root.editing-card = false;
+        }
+
+        scan-requested => {
+            root.scan-step = 0;
+            root.current-page = 3;
+            root.camera-start();
+        }
+
+        card-saved(name, barcode, color, format) => {
+            if root.editing-card {
+                root.cards[root.selected-card-index] = {
+                    name: name,
+                    color: color,
+                    code: barcode,
+                    format: format,
+                };
+                root.cards-changed(root.cards);
+            } else {
+                root.cards.push({ name: name, color: color, code: barcode, format: format });
+                root.cards-changed(root.cards);
+                root.selected-card-index = root.cards.length - 1;
+            }
+            root.editing-card = false;
+            root.current-page = 1;
+        }
+    }
+
+    if root.current-page == 3: ScanScreen {
+        frame: root.camera-frame;
+        status: root.camera-status;
+        step: root.scan-step;
+        found-code: root.form-barcode;
+
+        back-requested => { root.close-scanner(); }
+        skip-requested => { root.close-scanner(); }
+        capture-requested => { root.camera-capture(); }
+
+        rescan-requested => {
+            root.scan-step = 0;
+            root.camera-start();
         }
     }
 }

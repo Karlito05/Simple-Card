@@ -1,0 +1,39 @@
+// Code formats a card can be shown as. Rust renders and validates them.
+export enum CodeFormat {
+    qr,
+    code128,
+    ean13,
+    ean8,
+    upca,
+    code39,
+    itf,
+}
+
+export global CodeRenderer {
+    // Image of `value` encoded as `format`; empty when the value is invalid.
+    pure callback render(format: CodeFormat, value: string) -> image;
+    // Empty when `value` can be encoded as `format`, otherwise a message.
+    pure callback validate(format: CodeFormat, value: string) -> string;
+}
+
+// Shows a rendered code. The image has one pixel per module; it is scaled by
+// a whole number of physical pixels so every bar keeps the same width.
+export component CodeImage inherits Rectangle {
+    in property <CodeFormat> format;
+    in property <string> value;
+    property <image> code: CodeRenderer.render(root.format, root.value);
+    property <bool> is-qr: root.format == CodeFormat.qr;
+    property <int> module-width: max(1, root.code.width);
+    property <int> module-height: max(1, root.code.height);
+    property <int> scale: max(1, floor(root.is-qr
+        ? min(root.width / 1phx / root.module-width, root.height / 1phx / root.module-height)
+        : root.width / 1phx / root.module-width));
+
+    Image {
+        width: root.module-width * root.scale * 1phx;
+        height: root.is-qr ? self.width : root.height;
+        source: root.code;
+        image-fit: fill;
+        image-rendering: pixelated;
+    }
+}

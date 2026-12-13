@@ -1,0 +1,311 @@
+import "../fonts/inter-bold.ttf";
+import "../fonts/inter-semi-bold.ttf";
+import { CodeFormat, CodeImage } from "./codes.slint";
+
+component PopupAction inherits Rectangle {
+    in property <string> label;
+    in property <bool> destructive;
+    callback clicked();
+
+    height: 50px;
+    background: root.destructive ? #AD2639 : #FFFFFF;
+    border-width: root.destructive ? 0px : 1px;
+    border-color: #DAD9DF;
+    border-radius: 14px;
+
+    Text {
+        text: root.label;
+        color: root.destructive ? #FFFFFF : #171B29;
+        font-family: "Inter";
+        font-size: 15px;
+        font-weight: 600;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+component DeleteCardPopup inherits Rectangle {
+    in property <string> card-name;
+    callback confirmed();
+    callback cancelled();
+
+    width: 100%;
+    height: 100%;
+    background: #00000066;
+
+    touch := TouchArea {
+        clicked => { root.cancelled(); }
+    }
+
+    Rectangle {
+        y: parent.height - self.height;
+        width: parent.width;
+        height: 236px;
+        background: #FAF9F6;
+        border-top-left-radius: 24px;
+        border-top-right-radius: 24px;
+
+        VerticalLayout {
+            padding-left: 24px;
+            padding-right: 24px;
+            padding-top: 24px;
+            padding-bottom: 24px;
+            spacing: 12px;
+
+            Text {
+                text: "Delete this card?";
+                color: #171B29;
+                font-family: "Inter";
+                font-size: 24px;
+                font-weight: 700;
+            }
+
+            Text {
+                text: "\{root.card-name} will be removed from your wallet.";
+                color: #595C6A;
+                font-family: "Inter";
+                font-size: 14px;
+                wrap: word-wrap;
+            }
+
+            PopupAction {
+                label: "Delete card";
+                destructive: true;
+                clicked => { root.confirmed(); }
+            }
+
+            PopupAction {
+                label: "Cancel";
+                clicked => { root.cancelled(); }
+            }
+        }
+    }
+}
+
+component LoyaltyCode inherits Rectangle {
+    in property <string> barcode-number;
+    in property <CodeFormat> format;
+    property <bool> is-qr: root.format == CodeFormat.qr;
+
+    background: #FFFFFF;
+    border-width: 1px;
+    border-color: #D8D9E1;
+    border-radius: 16px;
+
+    VerticalLayout {
+        padding: 20px;
+        spacing: 12px;
+
+        CodeImage {
+            // QR codes stay square; barcodes get a tall bar area for easy scanning.
+            height: root.is-qr ? min(self.width, 260px) : 130px;
+            format: root.format;
+            value: root.barcode-number;
+        }
+
+        Text {
+            color: #171B29;
+            text: root.barcode-number;
+            font-family: "Inter";
+            font-size: root.is-qr ? 14px : 18px;
+            font-weight: 600;
+            letter-spacing: root.is-qr ? 0px : 2px;
+            horizontal-alignment: center;
+            wrap: word-wrap;
+        }
+    }
+}
+
+component Heading inherits Rectangle {
+    callback clicked();
+    in property <string> card-name;
+    property <color> background_color: #FFF;
+    width: 100%;
+    height: 64px;
+
+    HorizontalLayout {
+        spacing: 8px;
+
+        VerticalLayout {
+            alignment: center;
+
+            Rectangle {
+                width: 32px;
+                height: 32px;
+                border-radius: 16px;
+                background: touch.pressed ? background_color.darker(0.2)
+                    : touch.has-hover ? background_color.brighter(0.1)
+                    : background_color;
+
+                Image {
+
+                    width: 8px;
+                    height: 12px;
+                    source: @image-url("../assets/image-8fbdb44d5dc102f4.svg");
+                    image-fit: fill;
+                }
+
+                touch := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.clicked(); }
+                }
+            }
+        }
+
+        Text {
+            // Fill the rest of the row so the width follows the current name.
+            horizontal-stretch: 1;
+            min-width: 0px;
+            color: #171B29;
+            text: root.card-name;
+            font-family: "Inter";
+            font-size: 32px;
+            font-weight: 700;
+            horizontal-alignment: left;
+            vertical-alignment: center;
+            letter-spacing: -1.35px;
+            overflow: elide;
+        }
+    }
+}
+
+component EditButton inherits Rectangle {
+
+    callback clicked();
+    property <color> background_color: #FFF;
+
+    height: 48px;
+    background: touch.pressed ? background_color.darker(0.2)
+        : touch.has-hover ? background_color.brighter(0.1)
+        : background_color;
+    border-width: 1px;
+    border-color: #888;
+    border-radius: 16px;
+
+    HorizontalLayout {
+        spacing: 10px;
+        alignment: center;
+        cross-axis-alignment: center;
+
+        Image {
+            width: 16px;
+            height: 16px;
+            source: @image-url("../assets/image-0890dcb03146a500.svg");
+            image-fit: fill;
+        }
+
+        Text {
+            color: #171B29;
+            text: "Edit card";
+            font-family: "Inter";
+            font-size: 16px;
+            font-weight: 600;
+            horizontal-alignment: left;
+        }
+    }
+
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+component DeleteButton inherits Rectangle {
+    callback clicked();
+
+    height: 48px;
+
+    HorizontalLayout {
+        spacing: 8px;
+        alignment: center;
+        cross-axis-alignment: center;
+
+        Image {
+            width: 14px;
+            height: 14px;
+            source: @image-url("../assets/image-fc1a4a9ee2916f4b.svg");
+            image-fit: fill;
+        }
+
+        Text {
+            horizontal-stretch: 0;
+            vertical-stretch: 0;
+            color: #AD2639;
+            text: "Delete card";
+            font-family: "Inter";
+            font-size: 14px;
+            font-weight: 600;
+            horizontal-alignment: left;
+            line-height-factor: 1.333;
+        }
+    }
+
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+export component CardDetailPage inherits Rectangle {
+    in property <string> card-name: "";
+    in property <string> barcode-number: "";
+    in property <CodeFormat> format;
+    callback back-requested();
+    callback edit-requested();
+    callback deleted();
+
+    preferred-width: 390px;
+    preferred-height: 844px;
+    background: #FAF9F6;
+    property <length> side-padding: min(24px, root.width / 16);
+
+    property <bool> show-delete-popup: false;
+
+    VerticalLayout {
+        x: 0px;
+        y: 0px;
+        height: 100%;
+        padding-left: root.side-padding;
+        padding-right: root.side-padding;
+        padding-top: 20px;
+        padding-bottom: 24px;
+        spacing: 16px;
+
+        Heading {
+            card-name: root.card-name;
+            clicked => { root.back-requested(); }
+        }
+
+        LoyaltyCode {
+            barcode-number: root.barcode-number;
+            format: root.format;
+        }
+
+        // Pushes the buttons to the bottom of the screen.
+        Rectangle {
+            vertical-stretch: 1;
+        }
+
+        EditButton {
+            clicked => { root.edit-requested(); }
+        }
+
+        DeleteButton {
+            clicked => { root.show-delete-popup = true; }
+        }
+    }
+
+    if show-delete-popup: DeleteCardPopup {
+        card-name: root.card-name;
+        confirmed => {
+            root.show-delete-popup = false;
+            root.deleted();
+        }
+        cancelled => { root.show-delete-popup = false; }
+    }
+}

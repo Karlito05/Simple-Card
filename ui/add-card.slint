@@ -1,0 +1,622 @@
+import "../fonts/inter-bold.ttf";
+import "../fonts/inter-semi-bold.ttf";
+import { ScrollView } from "std-widgets.slint";
+import { CodeFormat, CodeRenderer, CodeImage } from "./codes.slint";
+
+component SectionLabel inherits Text {
+	color: #171B29;
+	font-family: "Inter";
+	font-size: 16px;
+	font-weight: 600;
+}
+
+// One option of a segmented control or chip grid.
+component Choice inherits Rectangle {
+	in property <string> label;
+	in property <bool> selected;
+	callback clicked();
+
+	min-width: 0px;
+	horizontal-stretch: 1;
+	border-radius: 10px;
+	border-width: root.selected ? 0px : 1px;
+	border-color: #D8D9E1;
+	background: root.selected ? #3044D6
+		: touch.pressed ? #E7E7EF
+		: touch.has-hover ? #F2F1EE
+		: #FFFFFF;
+
+	Text {
+		text: root.label;
+		color: root.selected ? #FFFFFF : #171B29;
+		font-family: "Inter";
+		font-size: 13px;
+		font-weight: 600;
+		horizontal-alignment: center;
+		vertical-alignment: center;
+	}
+
+	touch := TouchArea {
+		mouse-cursor: pointer;
+		clicked => { root.clicked(); }
+	}
+}
+
+component TextField inherits Rectangle {
+	in property <string> placeholder;
+	in property <InputType> input-type: InputType.text;
+	in property <bool> invalid;
+	in-out property <string> text;
+
+	height: 48px;
+	background: #FFFFFF;
+	border-width: 1px;
+	border-color: root.invalid ? #AD2639 : input.has-focus ? #3044D6 : #D8D9E1;
+	border-radius: 14px;
+
+	input := TextInput {
+		x: 14px;
+		width: parent.width - 28px;
+		text <=> root.text;
+		input-type: root.input-type;
+		color: #171B29;
+		font-family: "Inter";
+		font-size: 14px;
+		vertical-alignment: center;
+		single-line: true;
+	}
+
+	if root.text == "": Text {
+		x: 14px;
+		text: root.placeholder;
+		color: #737583;
+		font-family: "Inter";
+		font-size: 14px;
+		vertical-alignment: center;
+	}
+}
+
+export component AddCardScreen inherits Rectangle {
+	in property <bool> editing: false;
+	in property <bool> camera-available: false;
+	callback back-requested();
+	callback scan-requested();
+	callback card-saved(string, string, color, CodeFormat);
+
+	in-out property <string> card-name: "";
+	in-out property <string> barcode-number: "";
+	in-out property <CodeFormat> format: CodeFormat.code128;
+	in-out property <color> selected-color: #3044D6;
+	in-out property <bool> saved: false;
+
+	// The color picker lives in a sheet over the form: inside the scrolling
+	// form, a vertical drag on the color square would scroll instead.
+	property <bool> show-color-sheet: false;
+	property <[color]> presets: [#C62828, #E8590C, #F9A825, #2E7D32, #00838F, #3044D6, #6A1B9A, #2E3134];
+
+	property <float> hue: 232;
+	property <float> saturation: 0.78;
+	property <float> brightness: 0.84;
+	property <bool> is-qr: root.format == CodeFormat.qr;
+	// Remembered so switching to QR and back keeps the barcode type.
+	property <CodeFormat> last-barcode-format: CodeFormat.code128;
+	property <string> code-error: CodeRenderer.validate(root.format, root.barcode-number);
+	property <bool> show-error: root.barcode-number != "" && root.code-error != "";
+	property <bool> can-save: root.card-name != "" && root.code-error == "";
+	property <length> side-padding: min(24px, root.width / 16);
+	property <[string]> hex-digits: ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "A", "B", "C", "D", "E", "F"];
+
+	// Moves the picker handles to match `selected-color`, e.g. when editing a card.
+	public function sync-color-picker() {
+		root.show-color-sheet = false;
+		root.move-picker-to-color();
+		if root.format != CodeFormat.qr {
+			root.last-barcode-format = root.format;
+		}
+	}
+
+	function move-picker-to-color() {
+		root.hue = root.selected-color.to-hsv().hue;
+		root.saturation = root.selected-color.to-hsv().saturation;
+		root.brightness = root.selected-color.to-hsv().value;
+	}
+
+	pure function hex-pair(value: int) -> string {
+		return root.hex-digits[floor(value / 16)] + root.hex-digits[mod(value, 16)];
+	}
+
+	pure function color-to-hex(value: color) -> string {
+		return "#" + root.hex-pair(value.red) + root.hex-pair(value.green) + root.hex-pair(value.blue);
+	}
+
+	pure function is-numeric(format: CodeFormat) -> bool {
+		return format == CodeFormat.ean13 || format == CodeFormat.ean8 || format == CodeFormat.upca || format == CodeFormat.itf;
+	}
+
+	pure function hint(format: CodeFormat) -> string {
+		if format == CodeFormat.qr { return "Any text, number or link."; }
+		if format == CodeFormat.ean13 { return "13 digits, common on European cards."; }
+		if format == CodeFormat.ean8 { return "8 digits, a short EAN code."; }
+		if format == CodeFormat.upca { return "12 digits, common on US cards."; }
+		if format == CodeFormat.code39 { return "Capital letters, digits and - . $ / + %."; }
+		if format == CodeFormat.itf { return "An even number of digits."; }
+		return "Letters, digits and symbols. Most loyalty cards use this.";
+	}
+
+	function select-format(format: CodeFormat) {
+		root.format = format;
+		if format != CodeFormat.qr {
+			root.last-barcode-format = format;
+		}
+	}
+
+	function select-plane-color(x: length, y: length, width: length, height: length) {
+		root.saturation = clamp(x / width, 0, 1);
+		root.brightness = clamp(1 - y / height, 0, 1);
+		root.selected-color = hsv(root.hue, root.saturation, root.brightness);
+	}
+
+	function select-hue(x: length, width: length) {
+		root.hue = clamp(x / width * 360, 0, 360);
+		root.selected-color = hsv(root.hue, root.saturation, root.brightness);
+	}
+
+	function select-preset(value: color) {
+		root.selected-color = value;
+		root.move-picker-to-color();
+	}
+
+	preferred-width: 390px;
+	preferred-height: 844px;
+	background: #FAF9F6;
+
+	VerticalLayout {
+		x: 0px;
+		y: 0px;
+		height: 100%;
+		padding-left: root.side-padding;
+		padding-right: root.side-padding;
+		padding-top: 20px;
+		padding-bottom: 24px;
+		spacing: 12px;
+
+		HorizontalLayout {
+			height: 64px;
+			alignment: start;
+			spacing: 8px;
+
+			VerticalLayout {
+				alignment: center;
+
+				Rectangle {
+					width: 32px;
+					height: 32px;
+					border-radius: 16px;
+					background: back-touch.pressed ? #CCCCCC
+						: back-touch.has-hover ? #F2F1EE
+						: #FFFFFF;
+
+					Image {
+						width: 8px;
+						height: 12px;
+						source: @image-url("../assets/image-8fbdb44d5dc102f4.svg");
+						image-fit: fill;
+					}
+
+					back-touch := TouchArea {
+						mouse-cursor: pointer;
+						clicked => { root.back-requested(); }
+					}
+				}
+			}
+
+			Text {
+				text: root.editing ? "Edit card" : "Add a card";
+				color: #171B29;
+				font-family: "Inter";
+				font-size: 32px;
+				font-weight: 700;
+				letter-spacing: -1.35px;
+				vertical-alignment: center;
+			}
+		}
+
+		ScrollView {
+			vertical-stretch: 1;
+			horizontal-scrollbar-policy: always-off;
+			vertical-scrollbar-policy: always-off;
+
+			VerticalLayout {
+				padding-top: 6px;
+				padding-bottom: 12px;
+				spacing: 10px;
+				// Keep the rows together when the form is shorter than the screen.
+				alignment: start;
+
+				if root.camera-available: Rectangle {
+					height: 64px;
+					border-radius: 14px;
+					border-width: 1.5px;
+					border-color: #3044D680;
+					background: scan-touch.pressed ? #E7E9F8 : #FFFFFF;
+
+					HorizontalLayout {
+						padding-left: 16px;
+						padding-right: 16px;
+						spacing: 14px;
+
+						VerticalLayout {
+							alignment: center;
+
+							// Camera icon
+							Rectangle {
+								width: 22px;
+								height: 17px;
+								border-width: 2px;
+								border-color: #3044D6;
+								border-radius: 4px;
+
+								Rectangle {
+									width: 8px;
+									height: 8px;
+									border-width: 2px;
+									border-color: #3044D6;
+									border-radius: 4px;
+								}
+							}
+						}
+
+						VerticalLayout {
+							alignment: center;
+							spacing: 2px;
+
+							Text {
+								text: "Scan your card";
+								color: #3044D6;
+								font-family: "Inter";
+								font-size: 15px;
+								font-weight: 600;
+							}
+
+							Text {
+								text: "Reads the code and picks the card color";
+								color: #595C6A;
+								font-family: "Inter";
+								font-size: 12px;
+							}
+						}
+					}
+
+					scan-touch := TouchArea {
+						mouse-cursor: pointer;
+						clicked => { root.scan-requested(); }
+					}
+				}
+
+				if root.camera-available: Rectangle { height: 6px; }
+
+				SectionLabel { text: "Card name"; }
+
+				TextField {
+					text <=> root.card-name;
+					placeholder: "e.g. Northline Books";
+				}
+
+				Rectangle { height: 6px; }
+
+				SectionLabel { text: "Code type"; }
+
+				HorizontalLayout {
+					height: 40px;
+					spacing: 8px;
+
+					Choice {
+						label: "Barcode";
+						selected: !root.is-qr;
+						clicked => { root.select-format(root.last-barcode-format); }
+					}
+
+					Choice {
+						label: "QR code";
+						selected: root.is-qr;
+						clicked => { root.select-format(CodeFormat.qr); }
+					}
+				}
+
+				if !root.is-qr: GridLayout {
+					spacing: 8px;
+
+					Row {
+						Choice {
+							height: 34px;
+							label: "Code 128";
+							selected: root.format == CodeFormat.code128;
+							clicked => { root.select-format(CodeFormat.code128); }
+						}
+
+						Choice {
+							label: "EAN-13";
+							selected: root.format == CodeFormat.ean13;
+							clicked => { root.select-format(CodeFormat.ean13); }
+						}
+
+						Choice {
+							label: "UPC-A";
+							selected: root.format == CodeFormat.upca;
+							clicked => { root.select-format(CodeFormat.upca); }
+						}
+					}
+
+					Row {
+						Choice {
+							height: 34px;
+							label: "EAN-8";
+							selected: root.format == CodeFormat.ean8;
+							clicked => { root.select-format(CodeFormat.ean8); }
+						}
+
+						Choice {
+							label: "Code 39";
+							selected: root.format == CodeFormat.code39;
+							clicked => { root.select-format(CodeFormat.code39); }
+						}
+
+						Choice {
+							label: "ITF";
+							selected: root.format == CodeFormat.itf;
+							clicked => { root.select-format(CodeFormat.itf); }
+						}
+					}
+				}
+
+				Rectangle { height: 6px; }
+
+				SectionLabel { text: root.is-qr ? "QR code content" : "Card number"; }
+
+				TextField {
+					text <=> root.barcode-number;
+					placeholder: root.is-qr ? "Text or link from the QR code" : "Number printed under the barcode";
+					input-type: root.is-numeric(root.format) ? InputType.number : InputType.text;
+					invalid: root.show-error;
+				}
+
+				Text {
+					text: root.show-error ? root.code-error : root.hint(root.format);
+					color: root.show-error ? #AD2639 : #737583;
+					font-family: "Inter";
+					font-size: 12px;
+					wrap: word-wrap;
+				}
+
+				if root.barcode-number != "" && root.code-error == "": Rectangle {
+					height: root.is-qr ? 120px : 72px;
+					background: #FFFFFF;
+					border-width: 1px;
+					border-color: #D8D9E1;
+					border-radius: 14px;
+
+					CodeImage {
+						width: parent.width - 32px;
+						height: parent.height - 24px;
+						format: root.format;
+						value: root.barcode-number;
+					}
+				}
+
+				Rectangle { height: 6px; }
+
+				SectionLabel { text: "Card color"; }
+
+				Rectangle {
+					height: 48px;
+					background: color-row-touch.pressed ? #F2F1EE : #FFFFFF;
+					border-width: 1px;
+					border-color: #D8D9E1;
+					border-radius: 14px;
+
+					HorizontalLayout {
+						padding-left: 12px;
+						padding-right: 14px;
+						spacing: 10px;
+						cross-axis-alignment: center;
+
+						Rectangle {
+							width: 26px;
+							height: 26px;
+							background: root.selected-color;
+							border-radius: 7px;
+						}
+
+						Text {
+							horizontal-stretch: 1;
+							text: root.color-to-hex(root.selected-color);
+							color: #171B29;
+							font-family: "Inter";
+							font-size: 14px;
+							vertical-alignment: center;
+						}
+
+						Text {
+							text: "Change";
+							color: #3044D6;
+							font-family: "Inter";
+							font-size: 14px;
+							font-weight: 600;
+							vertical-alignment: center;
+						}
+					}
+
+					color-row-touch := TouchArea {
+						mouse-cursor: pointer;
+						clicked => { root.show-color-sheet = true; }
+					}
+				}
+			}
+		}
+
+		Rectangle {
+			height: 54px;
+			background: root.can-save ? #3044D6 : #E7E7EF;
+			border-radius: 14px;
+
+			Text {
+				text: root.saved ? "Card saved" : root.editing ? "Save changes" : "Save card";
+				color: root.can-save ? #FFFFFF : #626577;
+				font-family: "Inter";
+				font-size: 15px;
+				font-weight: 600;
+				horizontal-alignment: center;
+				vertical-alignment: center;
+			}
+
+			TouchArea {
+				enabled: root.can-save;
+				mouse-cursor: pointer;
+				clicked => {
+					root.saved = true;
+					root.card-saved(root.card-name, root.barcode-number, root.selected-color, root.format);
+				}
+			}
+		}
+	}
+
+	if root.show-color-sheet: Rectangle {
+		background: #00000066;
+
+		TouchArea {
+			clicked => { root.show-color-sheet = false; }
+		}
+
+		Rectangle {
+			y: parent.height - self.height;
+			height: sheet-layout.preferred-height;
+			background: #FAF9F6;
+			border-top-left-radius: 24px;
+			border-top-right-radius: 24px;
+
+			// Swallow taps so they don't close the sheet.
+			TouchArea { }
+
+			sheet-layout := VerticalLayout {
+				padding-left: root.side-padding;
+				padding-right: root.side-padding;
+				padding-top: 24px;
+				padding-bottom: 24px;
+				spacing: 14px;
+
+				Text {
+					text: "Card color";
+					color: #171B29;
+					font-family: "Inter";
+					font-size: 24px;
+					font-weight: 700;
+				}
+
+				HorizontalLayout {
+					height: 34px;
+					spacing: 8px;
+
+					for preset in root.presets: Rectangle {
+						horizontal-stretch: 1;
+						border-radius: 17px;
+						background: preset;
+						border-width: preset == root.selected-color ? 3px : 0px;
+						border-color: #FFFFFF;
+						drop-shadow-blur: preset == root.selected-color ? 4px : 0px;
+						drop-shadow-color: #00000066;
+
+						TouchArea {
+							mouse-cursor: pointer;
+							clicked => { root.select-preset(preset); }
+						}
+					}
+				}
+
+				Rectangle {
+					height: 180px;
+					background: hsv(root.hue, 1, 1);
+					border-radius: 12px;
+					clip: true;
+
+					Rectangle {
+						background: @linear-gradient(90deg, #FFFFFF 0%, #FFFFFF00 100%);
+					}
+
+					Rectangle {
+						background: @linear-gradient(180deg, #00000000 0%, #000000 100%);
+					}
+
+					Rectangle {
+						x: root.saturation * parent.width - 10px;
+						y: (1 - root.brightness) * parent.height - 10px;
+						width: 20px;
+						height: 20px;
+						border-width: 3px;
+						border-color: #FFFFFF;
+						border-radius: 10px;
+					}
+
+					TouchArea {
+						pointer-event(event) => {
+							if event.kind == PointerEventKind.down {
+								root.select-plane-color(self.mouse-x, self.mouse-y, self.width, self.height);
+							}
+						}
+						moved => { root.select-plane-color(self.mouse-x, self.mouse-y, self.width, self.height); }
+					}
+				}
+
+				Rectangle {
+					height: 28px;
+
+					Rectangle {
+						height: 18px;
+						border-radius: 9px;
+						background: @linear-gradient(90deg, #FF0000 0%, #FFFF00 17%, #00FF00 33%, #00FFFF 50%, #0000FF 67%, #FF00FF 83%, #FF0000 100%);
+					}
+
+					Rectangle {
+						x: root.hue / 360 * parent.width - 12px;
+						width: 24px;
+						height: 24px;
+						border-width: 3px;
+						border-color: #FFFFFF;
+						border-radius: 12px;
+						background: hsv(root.hue, 1, 1);
+					}
+
+					// Taller than the bar so it is easy to grab with a finger.
+					TouchArea {
+						pointer-event(event) => {
+							if event.kind == PointerEventKind.down {
+								root.select-hue(self.mouse-x, self.width);
+							}
+						}
+						moved => { root.select-hue(self.mouse-x, self.width); }
+					}
+				}
+
+				Rectangle {
+					height: 50px;
+					background: done-touch.pressed ? #2536B0 : #3044D6;
+					border-radius: 14px;
+
+					Text {
+						text: "Done";
+						color: #FFFFFF;
+						font-family: "Inter";
+						font-size: 15px;
+						font-weight: 600;
+						horizontal-alignment: center;
+						vertical-alignment: center;
+					}
+
+					done-touch := TouchArea {
+						mouse-cursor: pointer;
+						clicked => { root.show-color-sheet = false; }
+					}
+				}
+			}
+		}
+	}
+}
