@@ -2,6 +2,7 @@ import "../fonts/inter-bold.ttf";
 import "../fonts/inter-semi-bold.ttf";
 import { ScrollView } from "std-widgets.slint";
 import { CodeFormat } from "./codes.slint";
+import { Theme } from "./theme.slint";
 
 export struct Card {
     name: string,
@@ -20,11 +21,17 @@ component CardTile inherits Rectangle {
         : touch.has-hover ? background_color.brighter(0.1)
         : background_color;
     border-radius: 16px;
+    // A faint outline keeps dark cards apart from the dark background.
+    border-width: Theme.dark ? 1px : 0px;
+    border-color: #FFFFFF1F;
     clip: true;
     animate background { duration: 120ms; }
 
+    // Dark text on light card colors, white text on dark ones.
+    property <float> luma: (0.299 * root.background_color.red + 0.587 * root.background_color.green + 0.114 * root.background_color.blue) / 255;
+
     Text {
-        color: #FFFFFF;
+        color: root.luma > 0.7 ? #171B29 : #FFFFFF;
         text: root.name;
         font-family: "Inter";
         font-size: 16px;
@@ -41,14 +48,14 @@ component CardTile inherits Rectangle {
 
 component AddCard inherits Rectangle {
     callback clicked();
-    property <color> background_color: #FAF9F6;
+    property <color> background_color: Theme.background;
 
-    border-color: #3044D680;
+    border-color: Theme.accent-outline;
     border-width: 2px;
     border-radius: 16px;
     min-height: self.width / 2;
-    background: touch.pressed ? background_color.darker(0.2)
-        : touch.has-hover ? background_color.brighter(0.1)
+    background: touch.pressed ? Theme.surface-pressed
+        : touch.has-hover ? Theme.surface-hover
         : background_color;
     clip: true;
     animate background { duration: 120ms; }
@@ -65,6 +72,7 @@ component AddCard inherits Rectangle {
                 height: 16px;
                 source: @image-url("../assets/image-1711537f80925eee.svg");
                 image-fit: fill;
+                colorize: Theme.accent-text;
             }
         }
 
@@ -72,7 +80,7 @@ component AddCard inherits Rectangle {
             preferred-width: 98px;
             horizontal-stretch: 0;
             vertical-stretch: 0;
-            color: #3044D6;
+            color: Theme.accent-text;
             text: "Add a new card";
             font-family: "Inter";
             font-size: 13px;
@@ -94,7 +102,7 @@ export component CardsPage inherits Rectangle {
 
     preferred-width: 390px;
     preferred-height: 844px;
-    background: #FAF9F6;
+    background: Theme.background;
 
     property <length> side-padding: min(24px, root.width / 16);
     property <int> columns: 2;
@@ -109,10 +117,10 @@ export component CardsPage inherits Rectangle {
         height: 100%;
         padding-left: root.side-padding;
         padding-right: root.side-padding;
-        padding-top: 20px;
+        padding-top: 4px;
 
         Text {
-            color: #171B29;
+            color: Theme.text;
             text: "Your Cards";
             font-family: "Inter";
             font-size: 32px;

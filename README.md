@@ -8,6 +8,8 @@ or as a QR code, with the number underneath.
 On Android, a card can also be scanned: the camera finds the barcode or QR code
 on the back by itself (`src/scan.rs`, using rxing), and a photo of the front sets
 the card color. The camera runs through the NDK Camera2 API (`src/camera.rs`).
+The app follows the system light or dark mode (`ui/theme.slint`); the code itself
+always stays dark on white so scanners can read it.
 Codes are rendered in Rust (`src/codes.rs`) as one-pixel-per-module images
 that Slint scales up, so they stay sharp and cheap to draw.
 

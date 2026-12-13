@@ -2,9 +2,10 @@ import "../fonts/inter-bold.ttf";
 import "../fonts/inter-semi-bold.ttf";
 import { ScrollView } from "std-widgets.slint";
 import { CodeFormat, CodeRenderer, CodeImage } from "./codes.slint";
+import { Theme } from "./theme.slint";
 
 component SectionLabel inherits Text {
-	color: #171B29;
+	color: Theme.text;
 	font-family: "Inter";
 	font-size: 16px;
 	font-weight: 600;
@@ -20,15 +21,15 @@ component Choice inherits Rectangle {
 	horizontal-stretch: 1;
 	border-radius: 10px;
 	border-width: root.selected ? 0px : 1px;
-	border-color: #D8D9E1;
-	background: root.selected ? #3044D6
-		: touch.pressed ? #E7E7EF
-		: touch.has-hover ? #F2F1EE
-		: #FFFFFF;
+	border-color: Theme.border;
+	background: root.selected ? Theme.accent
+		: touch.pressed ? Theme.surface-pressed
+		: touch.has-hover ? Theme.surface-hover
+		: Theme.surface;
 
 	Text {
 		text: root.label;
-		color: root.selected ? #FFFFFF : #171B29;
+		color: root.selected ? #FFFFFF : Theme.text;
 		font-family: "Inter";
 		font-size: 13px;
 		font-weight: 600;
@@ -49,9 +50,9 @@ component TextField inherits Rectangle {
 	in-out property <string> text;
 
 	height: 48px;
-	background: #FFFFFF;
+	background: Theme.surface;
 	border-width: 1px;
-	border-color: root.invalid ? #AD2639 : input.has-focus ? #3044D6 : #D8D9E1;
+	border-color: root.invalid ? Theme.danger : input.has-focus ? Theme.accent-text : Theme.border;
 	border-radius: 14px;
 
 	input := TextInput {
@@ -59,7 +60,7 @@ component TextField inherits Rectangle {
 		width: parent.width - 28px;
 		text <=> root.text;
 		input-type: root.input-type;
-		color: #171B29;
+		color: Theme.text;
 		font-family: "Inter";
 		font-size: 14px;
 		vertical-alignment: center;
@@ -69,7 +70,7 @@ component TextField inherits Rectangle {
 	if root.text == "": Text {
 		x: 14px;
 		text: root.placeholder;
-		color: #737583;
+		color: Theme.placeholder;
 		font-family: "Inter";
 		font-size: 14px;
 		vertical-alignment: center;
@@ -168,7 +169,7 @@ export component AddCardScreen inherits Rectangle {
 
 	preferred-width: 390px;
 	preferred-height: 844px;
-	background: #FAF9F6;
+	background: Theme.background;
 
 	VerticalLayout {
 		x: 0px;
@@ -176,7 +177,7 @@ export component AddCardScreen inherits Rectangle {
 		height: 100%;
 		padding-left: root.side-padding;
 		padding-right: root.side-padding;
-		padding-top: 20px;
+		padding-top: 4px;
 		padding-bottom: 24px;
 		spacing: 12px;
 
@@ -192,15 +193,16 @@ export component AddCardScreen inherits Rectangle {
 					width: 32px;
 					height: 32px;
 					border-radius: 16px;
-					background: back-touch.pressed ? #CCCCCC
-						: back-touch.has-hover ? #F2F1EE
-						: #FFFFFF;
+					background: back-touch.pressed ? Theme.surface-pressed
+						: back-touch.has-hover ? Theme.surface-hover
+						: Theme.surface;
 
 					Image {
 						width: 8px;
 						height: 12px;
 						source: @image-url("../assets/image-8fbdb44d5dc102f4.svg");
 						image-fit: fill;
+						colorize: Theme.text;
 					}
 
 					back-touch := TouchArea {
@@ -212,7 +214,7 @@ export component AddCardScreen inherits Rectangle {
 
 			Text {
 				text: root.editing ? "Edit card" : "Add a card";
-				color: #171B29;
+				color: Theme.text;
 				font-family: "Inter";
 				font-size: 32px;
 				font-weight: 700;
@@ -237,8 +239,8 @@ export component AddCardScreen inherits Rectangle {
 					height: 64px;
 					border-radius: 14px;
 					border-width: 1.5px;
-					border-color: #3044D680;
-					background: scan-touch.pressed ? #E7E9F8 : #FFFFFF;
+					border-color: Theme.accent-outline;
+					background: scan-touch.pressed ? Theme.surface-pressed : Theme.surface;
 
 					HorizontalLayout {
 						padding-left: 16px;
@@ -253,14 +255,14 @@ export component AddCardScreen inherits Rectangle {
 								width: 22px;
 								height: 17px;
 								border-width: 2px;
-								border-color: #3044D6;
+								border-color: Theme.accent-text;
 								border-radius: 4px;
 
 								Rectangle {
 									width: 8px;
 									height: 8px;
 									border-width: 2px;
-									border-color: #3044D6;
+									border-color: Theme.accent-text;
 									border-radius: 4px;
 								}
 							}
@@ -272,7 +274,7 @@ export component AddCardScreen inherits Rectangle {
 
 							Text {
 								text: "Scan your card";
-								color: #3044D6;
+								color: Theme.accent-text;
 								font-family: "Inter";
 								font-size: 15px;
 								font-weight: 600;
@@ -280,7 +282,7 @@ export component AddCardScreen inherits Rectangle {
 
 							Text {
 								text: "Reads the code and picks the card color";
-								color: #595C6A;
+								color: Theme.text-secondary;
 								font-family: "Inter";
 								font-size: 12px;
 							}
@@ -382,7 +384,7 @@ export component AddCardScreen inherits Rectangle {
 
 				Text {
 					text: root.show-error ? root.code-error : root.hint(root.format);
-					color: root.show-error ? #AD2639 : #737583;
+					color: root.show-error ? Theme.danger : Theme.placeholder;
 					font-family: "Inter";
 					font-size: 12px;
 					wrap: word-wrap;
@@ -392,7 +394,7 @@ export component AddCardScreen inherits Rectangle {
 					height: root.is-qr ? 120px : 72px;
 					background: #FFFFFF;
 					border-width: 1px;
-					border-color: #D8D9E1;
+					border-color: Theme.border;
 					border-radius: 14px;
 
 					CodeImage {
@@ -409,9 +411,9 @@ export component AddCardScreen inherits Rectangle {
 
 				Rectangle {
 					height: 48px;
-					background: color-row-touch.pressed ? #F2F1EE : #FFFFFF;
+					background: color-row-touch.pressed ? Theme.surface-pressed : Theme.surface;
 					border-width: 1px;
-					border-color: #D8D9E1;
+					border-color: Theme.border;
 					border-radius: 14px;
 
 					HorizontalLayout {
@@ -430,7 +432,7 @@ export component AddCardScreen inherits Rectangle {
 						Text {
 							horizontal-stretch: 1;
 							text: root.color-to-hex(root.selected-color);
-							color: #171B29;
+							color: Theme.text;
 							font-family: "Inter";
 							font-size: 14px;
 							vertical-alignment: center;
@@ -438,7 +440,7 @@ export component AddCardScreen inherits Rectangle {
 
 						Text {
 							text: "Change";
-							color: #3044D6;
+							color: Theme.accent-text;
 							font-family: "Inter";
 							font-size: 14px;
 							font-weight: 600;
@@ -456,12 +458,12 @@ export component AddCardScreen inherits Rectangle {
 
 		Rectangle {
 			height: 54px;
-			background: root.can-save ? #3044D6 : #E7E7EF;
+			background: root.can-save ? Theme.accent : Theme.disabled;
 			border-radius: 14px;
 
 			Text {
 				text: root.saved ? "Card saved" : root.editing ? "Save changes" : "Save card";
-				color: root.can-save ? #FFFFFF : #626577;
+				color: root.can-save ? #FFFFFF : Theme.disabled-text;
 				font-family: "Inter";
 				font-size: 15px;
 				font-weight: 600;
@@ -481,7 +483,7 @@ export component AddCardScreen inherits Rectangle {
 	}
 
 	if root.show-color-sheet: Rectangle {
-		background: #00000066;
+		background: Theme.scrim;
 
 		TouchArea {
 			clicked => { root.show-color-sheet = false; }
@@ -490,7 +492,7 @@ export component AddCardScreen inherits Rectangle {
 		Rectangle {
 			y: parent.height - self.height;
 			height: sheet-layout.preferred-height;
-			background: #FAF9F6;
+			background: Theme.background;
 			border-top-left-radius: 24px;
 			border-top-right-radius: 24px;
 
@@ -506,7 +508,7 @@ export component AddCardScreen inherits Rectangle {
 
 				Text {
 					text: "Card color";
-					color: #171B29;
+					color: Theme.text;
 					font-family: "Inter";
 					font-size: 24px;
 					font-weight: 700;
@@ -598,7 +600,7 @@ export component AddCardScreen inherits Rectangle {
 
 				Rectangle {
 					height: 50px;
-					background: done-touch.pressed ? #2536B0 : #3044D6;
+					background: done-touch.pressed ? Theme.accent-pressed : Theme.accent;
 					border-radius: 14px;
 
 					Text {

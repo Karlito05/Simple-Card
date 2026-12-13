@@ -3,10 +3,19 @@ import { CardDetailPage } from "./view-card.slint";
 import { AddCardScreen } from "./add-card.slint";
 import { ScanScreen } from "./scan-card.slint";
 import { CodeFormat } from "./codes.slint";
+import { Theme } from "./theme.slint";
 
 export { CodeFormat, CodeRenderer } from "./codes.slint";
 
 export component AppWindow inherits Window {
+    // Slint picks dark or light status bar icons from this color, so it must match
+    // what is drawn under the status bar: the page, or the dark camera screen.
+    background: root.current-page == 3 ? #0E1018 : Theme.background;
+
+    // The app draws behind the status bar and the gesture bar; pages stay between them.
+    property <length> top-inset: root.safe-area-insets.top;
+    property <length> page-height: root.height - root.safe-area-insets.top - root.safe-area-insets.bottom;
+
     in-out property <[Card]> cards: [];
     callback cards-changed([Card]);
     property <int> current-page: 0;
@@ -49,6 +58,8 @@ export component AppWindow inherits Window {
 
     cards-page := CardsPage {
         visible: root.current-page == 0;
+        y: root.top-inset;
+        height: root.page-height;
         cards <=> root.cards;
 
         add-card-requested => {
@@ -70,6 +81,8 @@ export component AppWindow inherits Window {
 
     CardDetailPage {
         visible: root.current-page == 1;
+        y: root.top-inset;
+        height: root.page-height;
         card-name: root.cards[root.selected-card-index].name;
         barcode-number: root.cards[root.selected-card-index].code;
         format: root.cards[root.selected-card-index].format;
@@ -101,6 +114,8 @@ export component AppWindow inherits Window {
 
     add-card-screen := AddCardScreen {
         visible: root.current-page == 2;
+        y: root.top-inset;
+        height: root.page-height;
         editing: root.editing-card;
         camera-available: root.camera-available;
         card-name <=> root.form-name;
@@ -140,6 +155,8 @@ export component AppWindow inherits Window {
     }
 
     if root.current-page == 3: ScanScreen {
+        top-inset: root.safe-area-insets.top;
+        bottom-inset: root.safe-area-insets.bottom;
         frame: root.camera-frame;
         status: root.camera-status;
         step: root.scan-step;

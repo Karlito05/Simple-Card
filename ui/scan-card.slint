@@ -33,6 +33,9 @@ export component ScanScreen inherits Rectangle {
 	in property <string> status;
 	in property <int> step;
 	in property <string> found-code;
+	// Status bar and gesture bar heights: the camera fills the whole window.
+	in property <length> top-inset;
+	in property <length> bottom-inset;
 	callback back-requested();
 	callback skip-requested();
 	callback capture-requested();
@@ -95,7 +98,7 @@ export component ScanScreen inherits Rectangle {
 	// Header
 	HorizontalLayout {
 		x: 0px;
-		y: 20px;
+		y: root.top-inset + 20px;
 		width: root.width;
 		height: 64px;
 		padding-left: 24px;
@@ -187,7 +190,7 @@ export component ScanScreen inherits Rectangle {
 	// Controls
 	VerticalLayout {
 		x: 0px;
-		y: root.height - self.height - 32px;
+		y: root.height - self.height - 32px - root.bottom-inset;
 		width: root.width;
 		spacing: 18px;
 		alignment: end;

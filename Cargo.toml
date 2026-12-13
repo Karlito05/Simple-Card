@@ -43,6 +43,9 @@ required = false
 name = "android.app.NativeActivity"
 # The camera preview assumes the natural portrait orientation.
 orientation = "portrait"
+# Handle these changes in the running app instead of restarting the activity.
+# uiMode lets the app follow the system dark mode switch live.
+config_changes = "orientation|keyboardHidden|screenSize|uiMode"
 
 [[package.metadata.android.application.activity.meta_data]]
 name = "android.app.lib_name"

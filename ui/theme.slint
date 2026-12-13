@@ -1,0 +1,36 @@
+import { Palette } from "std-widgets.slint";
+
+// App colors. Follows the system light/dark setting through Palette.color-scheme,
+// which Slint keeps in sync with Android's night mode.
+export global Theme {
+    out property <bool> dark: Palette.color-scheme == ColorScheme.dark;
+
+    // Page background. Also the window background, from which Slint picks
+    // dark or light status bar icons.
+    out property <color> background: root.dark ? #121318 : #FAF9F6;
+    // Inputs, buttons, list rows and sheets drawn on the background.
+    out property <color> surface: root.dark ? #1D1F27 : #FFFFFF;
+    out property <color> surface-hover: root.dark ? #252833 : #F2F1EE;
+    out property <color> surface-pressed: root.dark ? #2E3240 : #E7E7EF;
+    out property <color> border: root.dark ? #343846 : #D8D9E1;
+    out property <color> border-strong: root.dark ? #4A4F61 : #888888;
+
+    out property <color> text: root.dark ? #ECEDF3 : #171B29;
+    out property <color> text-secondary: root.dark ? #A4A7B5 : #595C6A;
+    out property <color> placeholder: root.dark ? #7F8291 : #737583;
+
+    // Filled buttons and selected choices; their text is always white.
+    out property <color> accent: #3044D6;
+    out property <color> accent-pressed: #2536B0;
+    // Accent used for text, icons and outlines on the background or a surface.
+    out property <color> accent-text: root.dark ? #8E9BFF : #3044D6;
+    out property <color> accent-outline: root.dark ? #8E9BFF80 : #3044D680;
+
+    out property <color> danger: root.dark ? #FF6B7E : #AD2639;
+    out property <color> danger-fill: #AD2639;
+
+    out property <color> disabled: root.dark ? #2A2D38 : #E7E7EF;
+    out property <color> disabled-text: root.dark ? #6E7182 : #626577;
+
+    out property <color> scrim: #00000080;
+}
