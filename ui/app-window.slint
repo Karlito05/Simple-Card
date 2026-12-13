@@ -1,18 +1,100 @@
-import { Button, VerticalBox } from "std-widgets.slint";
+import { CardsPage } from "./cards.slint";
+import { CardDetailPage } from "./view-card.slint";
+import { AddCardScreen } from "./add-card.slint";
 
 export component AppWindow inherits Window {
-    in-out property <int> counter: 42;
-    callback request-increase-value();
-    VerticalBox {
-        Text {
-            text: "Counter: \{root.counter}";
+    property <int> current-page: 0;
+    property <int> selected-card-index: 0;
+    property <bool> editing-card: false;
+    property <string> form-name: "";
+    property <string> form-barcode: "";
+    property <color> form-color: #3044D6;
+    property <bool> form-front-photo-complete: false;
+    property <bool> form-back-photo-complete: false;
+    property <bool> form-manual-barcode-mode: false;
+    property <bool> form-saved: false;
+
+    cards-page := CardsPage {
+        visible: root.current-page == 0;
+
+        add-card-requested => {
+            root.form-name = "";
+            root.form-barcode = "";
+            root.form-color = #3044D6;
+            root.form-front-photo-complete = false;
+            root.form-back-photo-complete = false;
+            root.form-manual-barcode-mode = false;
+            root.form-saved = false;
+            root.editing-card = false;
+            root.current-page = 2;
         }
 
-        Button {
-            text: "Increase value";
-            clicked => {
-                root.request-increase-value();
-            }
+        card-selected(index) => {
+            root.selected-card-index = index;
+            root.current-page = 1;
         }
     }
+
+    CardDetailPage {
+        visible: root.current-page == 1;
+        card-name: cards-page.cards[root.selected-card-index].name;
+        barcode-number: cards-page.cards[root.selected-card-index].barcode;
+
+        back-requested => { root.current-page = 0; }
+
+        edit-requested => {
+            root.form-name = cards-page.cards[root.selected-card-index].name;
+            root.form-barcode = cards-page.cards[root.selected-card-index].barcode;
+            root.form-color = cards-page.cards[root.selected-card-index].color;
+            root.form-front-photo-complete = true;
+            root.form-back-photo-complete = true;
+            root.form-manual-barcode-mode = false;
+            root.form-saved = false;
+            root.editing-card = true;
+            root.current-page = 2;
+        }
+
+        deleted => {
+            cards-page.cards.remove(root.selected-card-index);
+            if cards-page.cards.length == 0 {
+                root.selected-card-index = 0;
+            } else if root.selected-card-index >= cards-page.cards.length {
+                root.selected-card-index = cards-page.cards.length - 1;
+            }
+            root.current-page = 0;
+        }
+    }
+
+    AddCardScreen {
+        visible: root.current-page == 2;
+        editing: root.editing-card;
+        card-name <=> root.form-name;
+        barcode-number <=> root.form-barcode;
+        selected-color <=> root.form-color;
+        front-photo-complete <=> root.form-front-photo-complete;
+        back-photo-complete <=> root.form-back-photo-complete;
+        manual-barcode-mode <=> root.form-manual-barcode-mode;
+        saved <=> root.form-saved;
+
+        back-requested => {
+            root.current-page = root.editing-card ? 1 : 0;
+            root.editing-card = false;
+        }
+
+        card-saved(name, barcode, color) => {
+            if root.editing-card {
+                cards-page.cards[root.selected-card-index] = {
+                    name: name,
+                    color: color,
+                    barcode: barcode,
+                };
+            } else {
+                cards-page.cards.push({ name: name, color: color, barcode: barcode });
+                root.selected-card-index = cards-page.cards.length - 1;
+            }
+            root.editing-card = false;
+            root.current-page = 1;
+        }
+    }
+
 }
