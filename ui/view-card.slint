@@ -1,7 +1,6 @@
-
-import "../fonts/LibreBarcodeEAN13Text-Regular.ttf";
-
-
+import "../fonts/inter-bold.ttf";
+import "../fonts/inter-semi-bold.ttf";
+import { CodeFormat, CodeImage } from "./codes.slint";
 
 component PopupAction inherits Rectangle {
     in property <string> label;
@@ -88,43 +87,37 @@ component DeleteCardPopup inherits Rectangle {
     }
 }
 
-
-component Barcode inherits VerticalLayout {
+component LoyaltyCode inherits Rectangle {
     in property <string> barcode-number;
+    in property <CodeFormat> format;
+    property <bool> is-qr: root.format == CodeFormat.qr;
 
-    Rectangle {
-        height: self.width / 1.5;
-        horizontal-stretch: 0;
-        background: #FFFFFF;
-        border-width: 16px;
-        border-color: #DAD9DF;
-        border-radius: 16px;
-        clip: true;
+    background: #FFFFFF;
+    border-width: 1px;
+    border-color: #D8D9E1;
+    border-radius: 16px;
 
-        VerticalLayout {
-            padding: 16px;
+    VerticalLayout {
+        padding: 20px;
+        spacing: 12px;
 
-            Text {
-                color: #000;
-                text: root.barcode-number;
-                font-family: "Libre Barcode EAN13 Text";
-                font-size: 128px;
-                font-weight: 400;
-                horizontal-alignment: center;
-                vertical-alignment: center;
-                letter-spacing: 1.5px;
-            }
+        CodeImage {
+            // QR codes stay square; barcodes get a tall bar area for easy scanning.
+            height: root.is-qr ? min(self.width, 260px) : 130px;
+            format: root.format;
+            value: root.barcode-number;
         }
-    }
 
-    Text {
-        color: #595C6A;
-        text: "Show this barcode at checkout.";
-        font-family: "Inter";
-        font-size: 14px;
-        font-weight: 400;
-        horizontal-alignment: center;
-        line-height-factor: 1.538;
+        Text {
+            color: #171B29;
+            text: root.barcode-number;
+            font-family: "Inter";
+            font-size: root.is-qr ? 14px : 18px;
+            font-weight: 600;
+            letter-spacing: root.is-qr ? 0px : 2px;
+            horizontal-alignment: center;
+            wrap: word-wrap;
+        }
     }
 }
 
@@ -258,6 +251,7 @@ component DeleteButton inherits Rectangle {
 export component CardDetailPage inherits Rectangle {
     in property <string> card-name: "";
     in property <string> barcode-number: "";
+    in property <CodeFormat> format;
     callback back-requested();
     callback edit-requested();
     callback deleted();
@@ -277,14 +271,17 @@ export component CardDetailPage inherits Rectangle {
         padding-right: root.side-padding;
         padding-top: 20px;
         padding-bottom: 24px;
+        spacing: 16px;
+        alignment: start;
 
         Heading {
             card-name: root.card-name;
             clicked => { root.back-requested(); }
         }
 
-        Barcode {
+        LoyaltyCode {
             barcode-number: root.barcode-number;
+            format: root.format;
         }
 
         EditButton {

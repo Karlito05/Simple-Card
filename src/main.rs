@@ -1,6 +1,9 @@
+mod app;
+mod codes;
+mod persistence;
+
 slint::include_modules!();
 
 fn main() -> Result<(), slint::PlatformError> {
-    let main_window = AppWindow::new()?;
-    main_window.run()
+    app::run(app::desktop_storage_path())
 }

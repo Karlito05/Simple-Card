@@ -1,8 +1,16 @@
 import "../fonts/inter-bold.ttf";
 import "../fonts/inter-semi-bold.ttf";
 import { ScrollView } from "std-widgets.slint";
+import { CodeFormat } from "./codes.slint";
 
-component Card inherits Rectangle {
+export struct Card {
+    name: string,
+    color: color,
+    code: string,
+    format: CodeFormat,
+}
+
+component CardTile inherits Rectangle {
     in property <string> name;
     in property <color> background_color;
     callback clicked();
@@ -31,7 +39,7 @@ component Card inherits Rectangle {
     }
 }
 
-  component AddCard inherits Rectangle {
+component AddCard inherits Rectangle {
     callback clicked();
     property <color> background_color: #FAF9F6;
 
@@ -79,10 +87,8 @@ component Card inherits Rectangle {
     }
 }
 
-
-
 export component CardsPage inherits Rectangle {
-    in-out property <[{ name: string, color: color, barcode: string }]> cards: [];
+    in-out property <[Card]> cards: [];
     callback add-card-requested();
     callback card-selected(int);
 
@@ -128,7 +134,7 @@ export component CardsPage inherits Rectangle {
             content-width: self.width;
             content-height: root.rows * root.card-height + (root.rows - 1) * root.gap + 8px;
 
-            for card[i] in root.cards: Card {
+            for card[i] in root.cards: CardTile {
                 x: mod(i, root.columns) * (root.card-width + root.gap);
                 y: floor(i / root.columns) * (root.card-height + root.gap);
                 width: root.card-width;

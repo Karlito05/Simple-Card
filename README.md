@@ -1,6 +1,12 @@
 # Simple Card
 
-A small Slint application built with Rust.
+A lightweight loyalty card wallet for Android, built with Rust and Slint.
+
+Cards are entered by hand: a name, a color, and the code printed on the card.
+Each card is shown as a barcode (Code 128, EAN-13, UPC-A, EAN-8, Code 39 or ITF)
+or as a QR code, with the number underneath.
+Codes are rendered in Rust (`src/codes.rs`) as one-pixel-per-module images
+that Slint scales up, so they stay sharp and cheap to draw.
 
 ## Requirements
 
@@ -11,6 +17,12 @@ A small Slint application built with Rust.
 
 ```sh
 cargo run
+```
+
+## Run on Android
+
+```sh
+cargo apk2 run --lib --target aarch64-linux-android
 ```
 
 ## Live preview
@@ -28,4 +40,5 @@ cargo check
 cargo build
 ```
 
-UI markup is defined in `ui/app-window.slint` and Rust integration is in `src/main.rs`.
+UI markup starts at `ui/app-window.slint`. Startup is in `src/main.rs` (desktop) and
+`src/lib.rs` (Android); both call `src/app.rs`. Cards are saved as JSON by `src/persistence.rs`.
