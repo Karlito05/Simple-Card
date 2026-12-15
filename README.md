@@ -8,8 +8,11 @@ or as a QR code, with the number underneath.
 On Android, a card can also be scanned: the camera finds the barcode or QR code
 on the back by itself (`src/scan.rs`, using rxing), and a photo of the front sets
 the card color. The camera runs through the NDK Camera2 API (`src/camera.rs`).
-The app follows the system light or dark mode (`ui/theme.slint`); the code itself
-always stays dark on white so scanners can read it.
+The app follows the system light or dark mode, or the one chosen in Settings
+(`ui/theme.slint`); the code itself always stays dark on white so scanners can read it.
+The list is sorted by recent use, by use count, by name, or in a custom order
+(`src/library.rs`). Holding a card offers to pin it: pinned cards stay at the top.
+Pinned cards, and in custom order all cards, are arranged by holding and dragging them.
 Codes are rendered in Rust (`src/codes.rs`) as one-pixel-per-module images
 that Slint scales up, so they stay sharp and cheap to draw.
 
@@ -75,4 +78,4 @@ cargo build
 ```
 
 UI markup starts at `ui/app-window.slint`. Startup is in `src/main.rs` (desktop) and
-`src/lib.rs` (Android); both call `src/app.rs`. Cards are saved as JSON by `src/persistence.rs`.
+`src/lib.rs` (Android); both call `src/app.rs`. Cards and settings are saved as JSON by `src/persistence.rs`.

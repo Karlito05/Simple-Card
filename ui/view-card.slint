@@ -2,35 +2,7 @@ import "../fonts/inter-bold.ttf";
 import "../fonts/inter-semi-bold.ttf";
 import { CodeFormat, CodeImage } from "./codes.slint";
 import { Theme } from "./theme.slint";
-
-component PopupAction inherits Rectangle {
-    in property <string> label;
-    in property <bool> destructive;
-    callback clicked();
-
-    height: 50px;
-    background: root.destructive ? (touch.pressed ? Theme.danger-fill.darker(0.2) : Theme.danger-fill)
-        : touch.pressed ? Theme.surface-pressed
-        : Theme.surface;
-    border-width: root.destructive ? 0px : 1px;
-    border-color: Theme.border;
-    border-radius: 14px;
-
-    Text {
-        text: root.label;
-        color: root.destructive ? #FFFFFF : Theme.text;
-        font-family: "Inter";
-        font-size: 15px;
-        font-weight: 600;
-        horizontal-alignment: center;
-        vertical-alignment: center;
-    }
-
-    touch := TouchArea {
-        mouse-cursor: pointer;
-        clicked => { root.clicked(); }
-    }
-}
+import { IconButton, SheetAction } from "./widgets.slint";
 
 component DeleteCardPopup inherits Rectangle {
     in property <string> card-name;
@@ -76,13 +48,13 @@ component DeleteCardPopup inherits Rectangle {
                 wrap: word-wrap;
             }
 
-            PopupAction {
+            SheetAction {
                 label: "Delete card";
                 destructive: true;
                 clicked => { root.confirmed(); }
             }
 
-            PopupAction {
+            SheetAction {
                 label: "Cancel";
                 clicked => { root.cancelled(); }
             }
@@ -127,7 +99,9 @@ component LoyaltyCode inherits Rectangle {
 
 component Heading inherits Rectangle {
     callback clicked();
+    callback pin-clicked();
     in property <string> card-name;
+    in property <bool> pinned;
     width: 100%;
     height: 64px;
 
@@ -173,6 +147,16 @@ component Heading inherits Rectangle {
             vertical-alignment: center;
             letter-spacing: -1.35px;
             overflow: elide;
+        }
+
+        VerticalLayout {
+            alignment: center;
+
+            IconButton {
+                icon: root.pinned ? @image-url("../assets/pin-filled.svg") : @image-url("../assets/pin.svg");
+                icon-color: root.pinned ? Theme.accent-text : Theme.text;
+                clicked => { root.pin-clicked(); }
+            }
         }
     }
 }
@@ -259,7 +243,9 @@ export component CardDetailPage inherits Rectangle {
     in property <string> card-name: "";
     in property <string> barcode-number: "";
     in property <CodeFormat> format;
+    in property <bool> pinned;
     callback back-requested();
+    callback pin-toggled();
     callback edit-requested();
     callback deleted();
 
@@ -291,7 +277,9 @@ export component CardDetailPage inherits Rectangle {
 
         Heading {
             card-name: root.card-name;
+            pinned: root.pinned;
             clicked => { root.back-requested(); }
+            pin-clicked => { root.pin-toggled(); }
         }
 
         LoyaltyCode {

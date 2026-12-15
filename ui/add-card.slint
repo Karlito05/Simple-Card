@@ -3,45 +3,7 @@ import "../fonts/inter-semi-bold.ttf";
 import { ScrollView } from "std-widgets.slint";
 import { CodeFormat, CodeRenderer, CodeImage } from "./codes.slint";
 import { Theme } from "./theme.slint";
-
-component SectionLabel inherits Text {
-	color: Theme.text;
-	font-family: "Inter";
-	font-size: 16px;
-	font-weight: 600;
-}
-
-// One option of a segmented control or chip grid.
-component Choice inherits Rectangle {
-	in property <string> label;
-	in property <bool> selected;
-	callback clicked();
-
-	min-width: 0px;
-	horizontal-stretch: 1;
-	border-radius: 10px;
-	border-width: root.selected ? 0px : 1px;
-	border-color: Theme.border;
-	background: root.selected ? Theme.accent
-		: touch.pressed ? Theme.surface-pressed
-		: touch.has-hover ? Theme.surface-hover
-		: Theme.surface;
-
-	Text {
-		text: root.label;
-		color: root.selected ? #FFFFFF : Theme.text;
-		font-family: "Inter";
-		font-size: 13px;
-		font-weight: 600;
-		horizontal-alignment: center;
-		vertical-alignment: center;
-	}
-
-	touch := TouchArea {
-		mouse-cursor: pointer;
-		clicked => { root.clicked(); }
-	}
-}
+import { Choice, SectionLabel } from "./widgets.slint";
 
 component TextField inherits Rectangle {
 	in property <string> placeholder;

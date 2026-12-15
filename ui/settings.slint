@@ -1,0 +1,218 @@
+import "../fonts/inter-bold.ttf";
+import "../fonts/inter-semi-bold.ttf";
+import { AppSettings, SortMode, Theme, ThemeMode } from "./theme.slint";
+import { Choice, IconButton, SectionLabel } from "./widgets.slint";
+
+// A row of a single-choice list, with a check mark when selected.
+component OptionRow inherits Rectangle {
+    in property <string> title;
+    in property <string> description;
+    in property <bool> selected;
+    callback clicked();
+
+    height: row-layout.preferred-height;
+    background: touch.pressed ? Theme.surface-pressed
+        : touch.has-hover ? Theme.surface-hover
+        : Theme.surface;
+    animate background { duration: 120ms; }
+
+    row-layout := HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 16px;
+        padding-top: 12px;
+        padding-bottom: 12px;
+        spacing: 12px;
+
+        VerticalLayout {
+            horizontal-stretch: 1;
+            spacing: 2px;
+            alignment: center;
+
+            Text {
+                text: root.title;
+                color: Theme.text;
+                font-family: "Inter";
+                font-size: 15px;
+                font-weight: 600;
+            }
+
+            Text {
+                text: root.description;
+                color: Theme.text-secondary;
+                font-family: "Inter";
+                font-size: 13px;
+                wrap: word-wrap;
+            }
+        }
+
+        VerticalLayout {
+            alignment: center;
+
+            Image {
+                width: 18px;
+                height: 18px;
+                source: @image-url("../assets/check.svg");
+                image-fit: fill;
+                colorize: Theme.accent-text;
+                opacity: root.selected ? 1 : 0;
+            }
+        }
+    }
+
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+component Divider inherits Rectangle {
+    height: 1px;
+    background: Theme.border;
+}
+
+export component SettingsPage inherits Rectangle {
+    callback back-requested();
+
+    preferred-width: 390px;
+    preferred-height: 844px;
+    background: Theme.background;
+    property <length> side-padding: min(24px, root.width / 16);
+
+    function set-theme(theme: ThemeMode) {
+        AppSettings.theme = theme;
+        AppSettings.changed();
+    }
+
+    function set-sort(sort: SortMode) {
+        AppSettings.sort = sort;
+        AppSettings.changed();
+    }
+
+    VerticalLayout {
+        x: 0px;
+        y: 0px;
+        height: 100%;
+        padding-left: root.side-padding;
+        padding-right: root.side-padding;
+        padding-top: 4px;
+        padding-bottom: 24px;
+        spacing: 12px;
+
+        HorizontalLayout {
+            height: 64px;
+            spacing: 8px;
+
+            VerticalLayout {
+                alignment: center;
+
+                IconButton {
+                    icon: @image-url("../assets/image-8fbdb44d5dc102f4.svg");
+                    icon-width: 8px;
+                    icon-height: 12px;
+                    clicked => { root.back-requested(); }
+                }
+            }
+
+            Text {
+                horizontal-stretch: 1;
+                text: "Settings";
+                color: Theme.text;
+                font-family: "Inter";
+                font-size: 32px;
+                font-weight: 700;
+                letter-spacing: -1.35px;
+                vertical-alignment: center;
+            }
+        }
+
+        SectionLabel {
+            text: "Appearance";
+        }
+
+        HorizontalLayout {
+            height: 40px;
+            spacing: 8px;
+
+            Choice {
+                label: "System";
+                selected: AppSettings.theme == ThemeMode.system;
+                clicked => { root.set-theme(ThemeMode.system); }
+            }
+
+            Choice {
+                label: "Light";
+                selected: AppSettings.theme == ThemeMode.light;
+                clicked => { root.set-theme(ThemeMode.light); }
+            }
+
+            Choice {
+                label: "Dark";
+                selected: AppSettings.theme == ThemeMode.dark;
+                clicked => { root.set-theme(ThemeMode.dark); }
+            }
+        }
+
+        Rectangle {
+            height: 12px;
+        }
+
+        SectionLabel {
+            text: "Card order";
+        }
+
+        Rectangle {
+            border-radius: 14px;
+            border-width: 1px;
+            border-color: Theme.border;
+            clip: true;
+
+            VerticalLayout {
+                OptionRow {
+                    title: "Recently used";
+                    description: "The cards you opened last come first.";
+                    selected: AppSettings.sort == SortMode.recent;
+                    clicked => { root.set-sort(SortMode.recent); }
+                }
+
+                Divider { }
+
+                OptionRow {
+                    title: "Most used";
+                    description: "The cards you open most often come first.";
+                    selected: AppSettings.sort == SortMode.usage;
+                    clicked => { root.set-sort(SortMode.usage); }
+                }
+
+                Divider { }
+
+                OptionRow {
+                    title: "Name";
+                    description: "From A to Z.";
+                    selected: AppSettings.sort == SortMode.name;
+                    clicked => { root.set-sort(SortMode.name); }
+                }
+
+                Divider { }
+
+                OptionRow {
+                    title: "Custom";
+                    description: "Hold a card and drag it where you want it.";
+                    selected: AppSettings.sort == SortMode.custom;
+                    clicked => { root.set-sort(SortMode.custom); }
+                }
+            }
+        }
+
+        Text {
+            text: "Pinned cards always stay at the top, in the order you drag them into. Hold a card to pin it.";
+            color: Theme.text-secondary;
+            font-family: "Inter";
+            font-size: 13px;
+            wrap: word-wrap;
+        }
+
+        Rectangle {
+            vertical-stretch: 1;
+        }
+    }
+}

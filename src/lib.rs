@@ -5,6 +5,8 @@ mod camera;
 #[cfg(target_os = "android")]
 mod codes;
 #[cfg(target_os = "android")]
+mod library;
+#[cfg(target_os = "android")]
 mod persistence;
 #[cfg(target_os = "android")]
 mod scan;

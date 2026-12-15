@@ -1,48 +1,157 @@
 import "../fonts/inter-bold.ttf";
 import "../fonts/inter-semi-bold.ttf";
-import { ScrollView } from "std-widgets.slint";
 import { CodeFormat } from "./codes.slint";
-import { Theme } from "./theme.slint";
+import { AppSettings, SortMode, Theme } from "./theme.slint";
+import { IconButton, SheetAction } from "./widgets.slint";
 
 export struct Card {
     name: string,
     color: color,
     code: string,
     format: CodeFormat,
+    pinned: bool,
 }
 
+// A card in the grid. Tap to open it. Hold to lift it: release to get its
+// actions, or drag it to move it when `can-drag` is set.
 component CardTile inherits Rectangle {
     in property <string> name;
     in property <color> background_color;
+    in property <bool> pinned;
+    in property <bool> can-drag;
+    // The scroll position of the grid, to keep a lifted card under the finger
+    // while the grid scrolls by itself.
+    in property <length> scroll-y;
+    out property <bool> lifted: false;
     callback clicked();
+    callback held();
+    // The pointer position, in the grid's coordinates.
+    callback drag-moved(length, length);
+    callback drag-ended();
 
-    min-height: self.width / 2;
-    background: touch.pressed ? background_color.darker(0.2)
-        : touch.has-hover ? background_color.brighter(0.1)
-        : background_color;
-    border-radius: 16px;
-    // A faint outline keeps dark cards apart from the dark background.
-    border-width: Theme.dark ? 1px : 0px;
-    border-color: #FFFFFF1F;
-    clip: true;
-    animate background { duration: 120ms; }
+    property <bool> dragging: false;
+    // Set when the finger moved before the hold timed out: a scroll, not a hold.
+    property <bool> moved-early: false;
+    // The release that ends a hold must not also open the card.
+    property <bool> swallow-click: false;
+    property <length> scroll-at-move;
+    property <length> drag-x: root.dragging ? touch.mouse-x - touch.pressed-x : 0px;
+    property <length> drag-y: root.dragging ? touch.mouse-y - touch.pressed-y + root.scroll-at-move - root.scroll-y : 0px;
 
     // Dark text on light card colors, white text on dark ones.
     property <float> luma: (0.299 * root.background_color.red + 0.587 * root.background_color.green + 0.114 * root.background_color.blue) / 255;
+    property <color> text-color: root.luma > 0.7 ? #171B29 : #FFFFFF;
 
-    Text {
-        color: root.luma > 0.7 ? #171B29 : #FFFFFF;
-        text: root.name;
-        font-family: "Inter";
-        font-size: 16px;
-        font-weight: 600;
-        horizontal-alignment: center;
-        vertical-alignment: center;
+    min-height: self.width / 2;
+    // Above the other cards while lifted.
+    z: root.lifted ? 1 : 0;
+
+    function finish-hold() {
+        if root.dragging {
+            root.drag-ended();
+        } else if root.lifted {
+            root.held();
+        }
+        root.lifted = false;
+        root.dragging = false;
+    }
+
+    // Long press. A Flickable can still take a press for scrolling during the
+    // first 500ms after it reaches the card, so lifting starts after that.
+    Timer {
+        interval: 520ms;
+        running: touch.pressed && !root.lifted && !root.moved-early;
+        triggered => {
+            root.lifted = true;
+            root.swallow-click = true;
+        }
+    }
+
+    tile := Rectangle {
+        x: root.drag-x;
+        y: root.drag-y;
+        width: root.width;
+        height: root.height;
+        background: root.lifted ? root.background_color
+            : touch.pressed ? root.background_color.darker(0.2)
+            : touch.has-hover ? root.background_color.brighter(0.1)
+            : root.background_color;
+        border-radius: 16px;
+        // A faint outline keeps dark cards apart from the dark background.
+        border-width: Theme.dark ? 1px : 0px;
+        border-color: #FFFFFF1F;
+        drop-shadow-blur: root.lifted ? 18px : 0px;
+        drop-shadow-offset-y: root.lifted ? 6px : 0px;
+        drop-shadow-color: #00000059;
+        transform-scale: root.lifted ? 1.05 : 1;
+        animate background { duration: 120ms; }
+        animate transform-scale, drop-shadow-blur, drop-shadow-offset-y {
+            duration: 150ms;
+            easing: ease-out;
+        }
+
+        Text {
+            x: 12px;
+            width: parent.width - 24px;
+            color: root.text-color;
+            text: root.name;
+            font-family: "Inter";
+            font-size: 16px;
+            font-weight: 600;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+
+        if root.pinned: Image {
+            x: parent.width - self.width - 10px;
+            y: 10px;
+            width: 14px;
+            height: 14px;
+            source: @image-url("../assets/pin-filled.svg");
+            image-fit: fill;
+            colorize: root.text-color;
+            opacity: 0.85;
+        }
     }
 
     touch := TouchArea {
         mouse-cursor: pointer;
-        clicked => { root.clicked(); }
+
+        pointer-event(event) => {
+            if event.kind == PointerEventKind.down {
+                root.moved-early = false;
+                root.swallow-click = false;
+                root.dragging = false;
+            } else if event.kind == PointerEventKind.up || event.kind == PointerEventKind.cancel {
+                root.finish-hold();
+            }
+        }
+
+        moved => {
+            if !root.lifted {
+                if abs(self.mouse-x - self.pressed-x) > 8px || abs(self.mouse-y - self.pressed-y) > 8px {
+                    root.moved-early = true;
+                }
+                return;
+            }
+            if !root.can-drag {
+                return;
+            }
+            if !root.dragging && abs(self.mouse-x - self.pressed-x) < 4px && abs(self.mouse-y - self.pressed-y) < 4px {
+                return;
+            }
+            root.dragging = true;
+            root.scroll-at-move = root.scroll-y;
+            root.drag-moved(root.x + self.mouse-x, root.y + self.mouse-y);
+        }
+
+        clicked => {
+            if !root.lifted && !root.swallow-click {
+                root.clicked();
+            }
+            root.swallow-click = false;
+        }
     }
 }
 
@@ -95,10 +204,85 @@ component AddCard inherits Rectangle {
     }
 }
 
+// What a held card offers: pinning, and a hint about dragging.
+component CardActionsSheet inherits Rectangle {
+    in property <string> card-name;
+    in property <bool> pinned;
+    in property <bool> can-drag;
+    callback pin-toggled();
+    callback cancelled();
+
+    width: 100%;
+    height: 100%;
+    background: Theme.scrim;
+
+    TouchArea {
+        clicked => { root.cancelled(); }
+    }
+
+    Rectangle {
+        y: parent.height - self.height;
+        width: parent.width;
+        height: sheet-layout.preferred-height;
+        background: Theme.background;
+        border-top-left-radius: 24px;
+        border-top-right-radius: 24px;
+
+        // Keeps taps on the sheet from closing it.
+        TouchArea { }
+
+        sheet-layout := VerticalLayout {
+            padding: 24px;
+            spacing: 12px;
+
+            Text {
+                text: root.card-name;
+                color: Theme.text;
+                font-family: "Inter";
+                font-size: 24px;
+                font-weight: 700;
+                overflow: elide;
+            }
+
+            Text {
+                text: root.pinned
+                    ? "Pinned cards stay at the top of your cards. Hold and drag a pinned card to move it."
+                    : root.can-drag
+                    ? "Pin the card to keep it at the top. Hold and drag a card to move it."
+                    : "Pin the card to keep it at the top, in the order you choose.";
+                color: Theme.text-secondary;
+                font-family: "Inter";
+                font-size: 14px;
+                wrap: word-wrap;
+            }
+
+            Rectangle {
+                height: 4px;
+            }
+
+            SheetAction {
+                label: root.pinned ? "Unpin" : "Pin to top";
+                primary: true;
+                clicked => { root.pin-toggled(); }
+            }
+
+            SheetAction {
+                label: "Cancel";
+                clicked => { root.cancelled(); }
+            }
+        }
+    }
+}
+
 export component CardsPage inherits Rectangle {
-    in-out property <[Card]> cards: [];
+    in property <[Card]> cards: [];
+    // The pinned cards are the first `pinned-count` cards.
+    in property <int> pinned-count: 0;
     callback add-card-requested();
     callback card-selected(int);
+    callback settings-requested();
+    callback pin-toggled(int);
+    callback card-moved(int, int);
 
     preferred-width: 390px;
     preferred-height: 844px;
@@ -111,6 +295,58 @@ export component CardsPage inherits Rectangle {
     property <length> card-height: root.card-width / 2;
     property <int> rows: ceil((cards.length + 1) / root.columns);
 
+    // The card whose actions are shown, or -1.
+    property <int> held-index: -1;
+
+    // While a card is dragged: its index, the index it would drop at, and the
+    // pointer in the grid's visible area.
+    property <int> drag-from: -1;
+    property <int> drag-to: -1;
+    property <length> drag-view-x;
+    property <length> drag-view-y;
+    property <bool> drag-from-pinned: root.drag-from < root.pinned-count;
+    property <length> edge-zone: 56px;
+
+    // Closes the card actions if they are open; returns whether they were.
+    public function close-overlay() -> bool {
+        if root.held-index >= 0 {
+            root.held-index = -1;
+            return true;
+        }
+        return false;
+    }
+
+    // Pinned cards can always be arranged; the others only in custom order.
+    pure function can-drag(index: int) -> bool {
+        return index < root.pinned-count || AppSettings.sort == SortMode.custom;
+    }
+
+    // Where card `index` is drawn while another card is dragged: the cards
+    // between the dragged card and its drop spot make room.
+    pure function slot(index: int) -> int {
+        if root.drag-from < 0 || index == root.drag-from {
+            return index;
+        }
+        if root.drag-from < root.drag-to && index > root.drag-from && index <= root.drag-to {
+            return index - 1;
+        }
+        if root.drag-to < root.drag-from && index >= root.drag-to && index < root.drag-from {
+            return index + 1;
+        }
+        return index;
+    }
+
+    // The drop index under the pointer, kept within the dragged card's group.
+    function update-drop-target() {
+        let x = root.drag-view-x;
+        let y = root.drag-view-y - grid.content-y;
+        let column = max(0, min(root.columns - 1, floor(x / (root.card-width + root.gap))));
+        let row = max(0, floor(y / (root.card-height + root.gap)));
+        let first = root.drag-from-pinned ? 0 : root.pinned-count;
+        let last = root.drag-from-pinned ? root.pinned-count - 1 : root.cards.length - 1;
+        root.drag-to = max(first, min(last, row * root.columns + column));
+    }
+
     VerticalLayout {
         x: 0px;
         y: 0px;
@@ -119,37 +355,82 @@ export component CardsPage inherits Rectangle {
         padding-right: root.side-padding;
         padding-top: 4px;
 
-        Text {
-            color: Theme.text;
-            text: "Your Cards";
-            font-family: "Inter";
-            font-size: 32px;
-            font-weight: 700;
-            letter-spacing: -1.35px;
-            horizontal-alignment: left;
-            vertical-alignment: center;
+        HorizontalLayout {
             height: 64px;
+
+            Text {
+                horizontal-stretch: 1;
+                color: Theme.text;
+                text: "Your Cards";
+                font-family: "Inter";
+                font-size: 32px;
+                font-weight: 700;
+                letter-spacing: -1.35px;
+                horizontal-alignment: left;
+                vertical-alignment: center;
+            }
+
+            VerticalLayout {
+                alignment: center;
+
+                IconButton {
+                    icon: @image-url("../assets/settings.svg");
+                    icon-width: 18px;
+                    icon-height: 18px;
+                    clicked => { root.settings-requested(); }
+                }
+            }
         }
 
         Rectangle {
             height: 8px;
         }
 
-        ScrollView {
+        grid := Flickable {
             vertical-stretch: 1;
-            horizontal-scrollbar-policy: always-off;
-            vertical-scrollbar-policy: always-off;
+            // A mouse drag moves a held card instead of scrolling; the wheel still scrolls.
+            mouse-drag-pan-enabled: false;
             content-width: self.width;
             content-height: root.rows * root.card-height + (root.rows - 1) * root.gap + 8px;
 
             for card[i] in root.cards: CardTile {
-                x: mod(i, root.columns) * (root.card-width + root.gap);
-                y: floor(i / root.columns) * (root.card-height + root.gap);
+                x: mod(root.slot(i), root.columns) * (root.card-width + root.gap);
+                y: floor(root.slot(i) / root.columns) * (root.card-height + root.gap);
                 width: root.card-width;
                 height: root.card-height;
                 name: card.name;
                 background_color: card.color;
+                pinned: card.pinned;
+                can-drag: root.can-drag(i);
+                scroll-y: grid.content-y;
+                // Only the cards making room for a dragged card glide; a resize
+                // or a new order moves them at once.
+                animate x, y {
+                    duration: root.drag-from >= 0 ? 180ms : 0ms;
+                    easing: ease-in-out;
+                }
+
                 clicked => { root.card-selected(i); }
+                held => { root.held-index = i; }
+
+                drag-moved(x, y) => {
+                    if root.drag-from != i {
+                        root.drag-from = i;
+                    }
+                    root.drag-view-x = x;
+                    root.drag-view-y = y + grid.content-y;
+                    root.update-drop-target();
+                }
+
+                drag-ended => {
+                    let from = root.drag-from;
+                    let to = root.drag-to;
+                    root.drag-from = -1;
+                    root.drag-to = -1;
+                    if from >= 0 && to >= 0 && from != to {
+                        root.card-moved(from, to);
+                    }
+                }
             }
 
             AddCard {
@@ -160,5 +441,28 @@ export component CardsPage inherits Rectangle {
                 clicked => { root.add-card-requested(); }
             }
         }
+    }
+
+    // Scrolls the grid while a dragged card is held near its top or bottom edge.
+    Timer {
+        interval: 16ms;
+        running: root.drag-from >= 0 && (root.drag-view-y < root.edge-zone || root.drag-view-y > grid.height - root.edge-zone);
+        triggered => {
+            let step = root.drag-view-y < root.edge-zone ? 8px : -8px;
+            let lowest = min(0px, grid.height - grid.content-height);
+            grid.content-y = max(lowest, min(0px, grid.content-y + step));
+            root.update-drop-target();
+        }
+    }
+
+    if root.held-index >= 0: CardActionsSheet {
+        card-name: root.cards[root.held-index].name;
+        pinned: root.cards[root.held-index].pinned;
+        can-drag: AppSettings.sort == SortMode.custom;
+        pin-toggled => {
+            root.pin-toggled(root.held-index);
+            root.held-index = -1;
+        }
+        cancelled => { root.held-index = -1; }
     }
 }

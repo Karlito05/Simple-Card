@@ -2,10 +2,12 @@ import { CardsPage, Card } from "./cards.slint";
 import { CardDetailPage } from "./view-card.slint";
 import { AddCardScreen } from "./add-card.slint";
 import { ScanScreen } from "./scan-card.slint";
+import { SettingsPage } from "./settings.slint";
 import { CodeFormat } from "./codes.slint";
 import { Theme } from "./theme.slint";
 
 export { CodeFormat, CodeRenderer } from "./codes.slint";
+export { AppSettings, SortMode, ThemeMode } from "./theme.slint";
 
 export component AppWindow inherits Window {
     // Slint picks dark or light status bar icons from this color, so it must match
@@ -16,8 +18,16 @@ export component AppWindow inherits Window {
     property <length> top-inset: root.safe-area-insets.top;
     property <length> page-height: root.height - root.safe-area-insets.top - root.safe-area-insets.bottom;
 
-    in-out property <[Card]> cards: [];
-    callback cards-changed([Card]);
+    // The cards in list order, kept and sorted by Rust. Every change goes
+    // through these callbacks; those that can move a card return its new index.
+    in property <[Card]> cards: [];
+    in property <int> pinned-count: 0;
+    callback card-opened(int) -> int;
+    callback card-added(string, color, string, CodeFormat) -> int;
+    callback card-edited(int, string, color, string, CodeFormat) -> int;
+    callback card-deleted(int);
+    callback card-pin-toggled(int) -> int;
+    callback card-moved(int, int);
     property <int> current-page: 0;
     property <int> selected-card-index: 0;
     property <bool> editing-card: false;
@@ -64,6 +74,13 @@ export component AppWindow inherits Window {
     // Android's back gesture: close the open sheet or go up one page. Returns
     // false on the card list, so Android closes the app there as usual.
     function go-back() -> bool {
+        if root.current-page == 4 {
+            root.current-page = 0;
+            return true;
+        }
+        if root.current-page == 0 {
+            return cards-page.close-overlay();
+        }
         if root.current-page == 3 {
             root.close-scanner();
             return true;
@@ -110,7 +127,12 @@ export component AppWindow inherits Window {
             visible: root.current-page == 0;
             y: root.top-inset;
             height: root.page-height;
-            cards <=> root.cards;
+            cards: root.cards;
+            pinned-count: root.pinned-count;
+
+            settings-requested => { root.current-page = 4; }
+            pin-toggled(index) => { root.card-pin-toggled(index); }
+            card-moved(from, to) => { root.card-moved(from, to); }
 
             add-card-requested => {
                 root.form-name = "";
@@ -124,7 +146,7 @@ export component AppWindow inherits Window {
             }
 
             card-selected(index) => {
-                root.selected-card-index = index;
+                root.selected-card-index = root.card-opened(index);
                 root.current-page = 1;
             }
         }
@@ -136,8 +158,13 @@ export component AppWindow inherits Window {
             card-name: root.cards[root.selected-card-index].name;
             barcode-number: root.cards[root.selected-card-index].code;
             format: root.cards[root.selected-card-index].format;
+            pinned: root.cards[root.selected-card-index].pinned;
 
             back-requested => { root.current-page = 0; }
+
+            pin-toggled => {
+                root.selected-card-index = root.card-pin-toggled(root.selected-card-index);
+            }
 
             edit-requested => {
                 root.form-name = root.cards[root.selected-card-index].name;
@@ -151,8 +178,7 @@ export component AppWindow inherits Window {
             }
 
             deleted => {
-                root.cards.remove(root.selected-card-index);
-                root.cards-changed(root.cards);
+                root.card-deleted(root.selected-card-index);
                 if root.cards.length == 0 {
                     root.selected-card-index = 0;
                 } else if root.selected-card-index >= root.cards.length {
@@ -184,21 +210,19 @@ export component AppWindow inherits Window {
 
             card-saved(name, barcode, color, format) => {
                 if root.editing-card {
-                    root.cards[root.selected-card-index] = {
-                        name: name,
-                        color: color,
-                        code: barcode,
-                        format: format,
-                    };
-                    root.cards-changed(root.cards);
+                    root.selected-card-index = root.card-edited(root.selected-card-index, name, color, barcode, format);
                 } else {
-                    root.cards.push({ name: name, color: color, code: barcode, format: format });
-                    root.cards-changed(root.cards);
-                    root.selected-card-index = root.cards.length - 1;
+                    root.selected-card-index = root.card-added(name, color, barcode, format);
                 }
                 root.editing-card = false;
                 root.current-page = 1;
             }
+        }
+
+        if root.current-page == 4: SettingsPage {
+            y: root.top-inset;
+            height: root.page-height;
+            back-requested => { root.current-page = 0; }
         }
 
         if root.current-page == 3: ScanScreen {

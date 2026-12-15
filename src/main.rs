@@ -1,5 +1,6 @@
 mod app;
 mod codes;
+mod library;
 mod persistence;
 #[cfg(test)]
 mod scan;
