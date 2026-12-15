@@ -47,7 +47,7 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             theme: ThemeMode::System,
-            sort: SortMode::Recent,
+            sort: SortMode::Name,
         }
     }
 }
@@ -182,10 +182,10 @@ pub fn load_settings(path: &Path) -> io::Result<Settings> {
         _ => ThemeMode::System,
     };
     let sort = match stored.sort.as_str() {
+        "recent" => SortMode::Recent,
         "usage" => SortMode::Usage,
-        "name" => SortMode::Name,
         "custom" => SortMode::Custom,
-        _ => SortMode::Recent,
+        _ => SortMode::Name,
     };
     Ok(Settings { theme, sort })
 }
@@ -197,10 +197,10 @@ pub fn save_settings(path: &Path, settings: Settings) -> io::Result<()> {
         _ => "system",
     };
     let sort = match settings.sort {
+        SortMode::Recent => "recent",
         SortMode::Usage => "usage",
-        SortMode::Name => "name",
         SortMode::Custom => "custom",
-        _ => "recent",
+        _ => "name",
     };
     let stored = StoredSettings {
         theme: theme.to_owned(),

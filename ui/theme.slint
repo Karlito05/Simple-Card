@@ -17,7 +17,7 @@ export enum SortMode {
 // The user's settings. Rust loads them at startup and saves them on `changed`.
 export global AppSettings {
     in-out property <ThemeMode> theme: ThemeMode.system;
-    in-out property <SortMode> sort: SortMode.recent;
+    in-out property <SortMode> sort: SortMode.name;
     callback changed();
 }
 
